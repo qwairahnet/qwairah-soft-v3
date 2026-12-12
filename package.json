@@ -4,7 +4,7 @@
   "version": "5.0.0",
   "description": "قـويــره سوفت — نظام الحسابات المتكامل",
   "scripts": {
-    "build": "test -f www/index.html && echo 'Using prebuilt www/index.html'",
+    "build": "node build.mjs",
     "cap:sync": "npx cap sync android"
   },
   "dependencies": {

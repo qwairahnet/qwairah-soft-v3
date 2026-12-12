@@ -20,9 +20,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
+      - uses: android-actions/setup-android@v3
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
@@ -46,13 +44,8 @@ jobs:
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
 
-      - name: Rename APK to qwairah_soft.apk
-     run: |
-       mkdir -p dist-apk
-       cp -f android/app/build/outputs/apk/debug/*.apk dist-apk/qwairah_soft.apk
-
-   - name: Upload APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: qwairah-soft-debug-apk
-          path: dist-apk/qwairah_soft.apk
+          path: android/app/build/outputs/apk/debug/*.apk
