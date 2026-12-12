@@ -28,6 +28,14 @@ const b64ToU8=b=>{const bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<b
 function dataUriToBlob(uri){const m=String(uri).match(/^data:([^;,]+)?(;base64)?,(.*)$/s);if(!m)return new Blob([]);const type=m[1]||'application/octet-stream';return m[2]?new Blob([b64ToU8(m[3])],{type}):new Blob([decodeURIComponent(m[3])],{type})}
 function browserDownload(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 async function deliverFile(blob,name,{text='',title='',share=true}={}){
+ if(share){const pf=(DB&&DB.settings&&DB.settings.p3&&DB.settings.p3.openFile)||'share';
+  if(pf==='download')share=false;
+  else if(pf==='ask'&&typeof p3AskOpen==='function'){const c=await p3AskOpen(name);if(c==='cancel')return 'cancel';if(c==='download')share=false}}
+ if(isNative&&!share){
+  try{const data=await blobB64(blob);const w=await nat('Filesystem','writeFile',{path:'QwairahSoft/'+name,data,directory:'DOCUMENTS',recursive:true});
+   toast('تم حفظ الملف في المستندات: QwairahSoft/'+name,'ok');return 'saved'}
+  catch(e){toast('تعذّر الحفظ: '+(e.message||e),'err');return 'fail'}
+ }
  if(isNative){
   try{
    const data=await blobB64(blob);

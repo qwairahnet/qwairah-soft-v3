@@ -84,6 +84,7 @@ function voiceAnswerStock(name){
 }
 async function handleVoiceCommand(text){
  const t=fixNum(text||'').trim();if(!t)return;
+ if(typeof p4Voice==='function'&&await p4Voice(t))return;
  let m=t.match(/رصيد\s+(.+)/);if(m){const r=voiceAnswerBalance(m[1]);return voiceSay(r||('لم أجد حساباً باسم '+m[1]))}
  m=t.match(/(?:كمية|مخزون|رصيد الصنف)\s+(.+)/);if(m){const r=voiceAnswerStock(m[1]);return voiceSay(r||('لم أجد صنفاً باسم '+m[1]))}
  if(/تنبيه.*(مخزون|كمية)|نفاد|نواقص/.test(t)){return announceStockSummary(true)}

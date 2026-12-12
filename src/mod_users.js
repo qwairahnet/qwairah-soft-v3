@@ -38,7 +38,7 @@ function showLogin(onDone){
  $('#lk_in').value='';$('#lk_err').textContent='';lock.hidden=false;
  const attempt=()=>{
   const u=users.find(x=>x.id===sel_.value);
-  if(u&&u.pinHash===pinHash(V('lk_in'))){DB.meta.activeUser=u.id;lock.hidden=true;onDone()}
+  if(u&&u.pinHash===pinHash(V('lk_in'))){Promise.resolve(typeof secAfterPin==='function'?secAfterPin(u):true).then(ok=>{if(ok===false){$('#lk_err').textContent='فشل التحقق الأمني';return}DB.meta.activeUser=u.id;lock.hidden=true;onDone()})}
   else{$('#lk_err').textContent='رمز الدخول غير صحيح';speakText('رمز الدخول غير صحيح')}
  };
  $('#lk_btn').onclick=attempt;$('#lk_in').onkeydown=e=>{if(e.key==='Enter')attempt()};
@@ -54,7 +54,7 @@ async function switchUser(){
 }
 
 /* ---------- إدارة المستخدمين ---------- */
-function userModal(editId){
+function userModal(editId){if(typeof secPendReset==='function')secPendReset();
  if(!requirePerm('users'))return;
  const u=editId?DB.users.find(x=>x.id===editId):null;
  const p=u?u.perms:ROLE_PRESETS['محاسب'];
@@ -62,7 +62,7 @@ function userModal(editId){
   ${fld('اسم المستخدم',inp('um_name',u?u.name:''))}
   ${fld('الدور الوظيفي',sel('um_role',ROLES,u?u.role:'محاسب','onchange="userRolePreset()"'))}
   ${fld(u?'رمز دخول جديد (اتركه فارغاً للإبقاء)':'رمز الدخول (أرقام)',inp('um_pin','','type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••"'))}
- </div><h4 class="sech">الصلاحيات</h4><div class="chk3">${PERM_LIST.map(([k,l])=>`<label><input type="checkbox" id="up_${k}" ${p[k]?'checked':''}> ${l}</label>`).join('')}</div>`;
+ </div>${typeof secUserHtml==='function'?secUserHtml(u):''}<h4 class="sech">الصلاحيات</h4><div class="chk3">${PERM_LIST.map(([k,l])=>`<label><input type="checkbox" id="up_${k}" ${p[k]?'checked':''}> ${l}</label>`).join('')}</div>`;
  modal({title:u?'✏️ تعديل مستخدم':'➕ مستخدم جديد',body,wide:true,buttons:[{label:'💾 حفظ',cls:'btn orange',fn:()=>{
   const name=V('um_name').trim();if(!name){toast('أدخل الاسم','err');return false}
   if(DB.users.some(x=>x.id!==editId&&normName(x.name)===normName(name))){toast('اسم المستخدم موجود مسبقاً','err');return false}
@@ -74,7 +74,7 @@ function userModal(editId){
   if(u){u.name=name;u.role=V('um_role');u.perms=perms;if(pin)u.pinHash=pinHash(pin)}
   else DB.users.push({id:uid(),name,role:V('um_role'),pinHash:pinHash(pin),active:true,perms});
   if(!DB.users.some(x=>x.active!==false&&x.perms.users)){toast('يجب بقاء مستخدم واحد على الأقل بصلاحية إدارة المستخدمين','err');return false}
-  commit();toast('تم حفظ المستخدم ✔','ok');render();
+  if(typeof secApplyPending==='function')secApplyPending(u||DB.users[DB.users.length-1]);commit();toast('تم حفظ المستخدم ✔','ok');render();
  }},{label:'إلغاء',cls:'btn'}]});
 }
 function userRolePreset(){const p=ROLE_PRESETS[V('um_role')];if(p)PERM_LIST.forEach(([k])=>{$('#up_'+k).checked=!!p[k]})}

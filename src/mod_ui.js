@@ -19,7 +19,12 @@ const HOME_TILE_DEFS=[
  ['restore','♻️','استرجاع نسخة','',3,'R'],
  ['quote','🧾','عرض سعر','',3,'L'],
  ['preq','📝','طلب شراء','',3,'L'],
- ['tutorial','🎓','تعليم الاستخدام','',3,'L']
+ ['tutorial','🎓','تعليم الاستخدام','',3,'L'],
+ ['audit','🕵️','سجل التدقيق','',3,'R'],
+ ['presets','⚡','قوالب سريعة','',3,'L'],
+ ['analytics','📈','تحليلات ذكية','',3,'R'],
+ ['simple_c','👥','العملاء (بسيط)','دفتر ديون بسيط مستقل',2,'R'],
+ ['simple_s','🚚','الموردون (بسيط)','دفتر ديون بسيط مستقل',2,'L']
 ];
 const TILE_META=Object.fromEntries(HOME_TILE_DEFS.map(d=>[d[0],{tier:d[4],side:d[5]}]));
 
@@ -28,7 +33,7 @@ function tileActionFn(key){
   inv_sale:"go('invoices',{kind:'sale'})",inv_pur:"go('invoices',{kind:'purchase'})",exchange:"go('exchange')",
   vouchers:"go('vouchers')",journals:"go('journals')",accounts:"go('accounts')",stock:"go('stock')",entries:"go('entries')",
   items:"go('items')",currencies:"go('currencies')",reports:"go('reports')",summary:"go('summary')",settings:"go('settings')",
-  backup:"backupDb()",gdrive:"go('gdrive')",restore:"go('restore')",tutorial:"go('tutorial')",
+  backup:"backupDb()",gdrive:"go('gdrive')",restore:"go('restore')",tutorial:"go('tutorial')",simple_c:"go('simple',{t:'c'})",audit:"go('audit')",presets:"go('presets')",analytics:"go('analytics')",simple_s:"go('simple',{t:'s'})",
   quote:"ITAB='quote';go('items')",
   preq:"ITAB='request';go('items')"
  }[key]||"render()";
@@ -208,7 +213,7 @@ const TUT=[
   ['التفعيل','أرسل رقم الجهاز للمالك فيرسل كود تفعيل مرتبطاً بجهازك ومدته.'],
   ['ترخيص عن بُعد','إن ضُبط رابط status.json في الإعدادات ← المزامنة والترخيص، يتحقق التطبيق عند الاتصال.']]]
 ];
-PAGES.tutorial=()=>({title:'🎓 تعليم الاستخدام (مكتوب)',html:`<div class="note">دليل مكتوب بالعربية لكل أيقونة وزر وإعداد. اضغط على القسم لفتحه.</div>
+PAGES.tutorial=()=>({title:'🎓 تعليم الاستخدام (مكتوب)',html:`<div class="card"><div class="actions"><button class="btn orange big" onclick="p3Tour(0)">▶️ جولة تعليمية بالصوت والشرح</button></div><div class="muted" style="font-size:12.5px">تنتقل بك بين الشاشات مع نطق الشرح بصوت جهازك. الدليل المكتوب أدناه محفوظ كما هو.</div></div><div class="note">دليل مكتوب بالعربية لكل أيقونة وزر وإعداد. اضغط على القسم لفتحه.</div>
  ${TUT.map(([sec,items],i)=>`<details class="sect" ${i===0?'open':''}><summary><b>${sec}</b></summary>${items.map(it=>`<div class="tutitem"><b>${it[0]}</b><div>${it.slice(1).join(' ')}</div></div>`).join('')}</details>`).join('')}
  <div class="card"><div class="actions"><button class="btn orange" onclick="loadDemoData()">🧪 تحميل بيانات تجريبية</button><button class="btn" onclick="resetDemoData()">🗑️ تصفير البيانات</button></div></div>`});
 
@@ -364,7 +369,7 @@ function startApp(){
  migrate();migrateUsers();ensureSystem();await bindDeviceId();await flush(true);
  applyAppearance();applyLogos();
  history.replaceState({n:1},'');
- try{if(typeof syncInit==='function')syncInit();cloudBakInit()}catch(e){console.error(e)}
+ try{if(typeof syncInit==='function')syncInit();cloudBakInit();p3LangInit();p4Init()}catch(e){console.error(e)}
  $('#sp_enter').onclick=startApp;
  const auto=setTimeout(()=>{if(!$('#splash').hidden)startApp()},1600);
  $('#sp_enter').addEventListener('click',()=>clearTimeout(auto));

@@ -18,6 +18,11 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.util.ArrayList;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.telephony.SmsManager;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 /** مكوّن أصلي: جهات الاتصال، التعرف على الصوت، معرّف الجهاز. */
 @CapacitorPlugin(name = "QwairahNative")
@@ -90,5 +95,24 @@ public class QwairahNativePlugin extends Plugin {
             }
         }
         call.reject("cancelled");
+    }
+
+    /** إرسال رسالة نصية مباشرة بدون فتح تطبيق الرسائل (يتطلب إذن SEND_SMS). */
+    @PluginMethod
+    public void sendSms(PluginCall call) {
+        String phone = call.getString("phone", "");
+        String text = call.getString("text", "");
+        if (phone.isEmpty() || text.isEmpty()) { call.reject("bad args"); return; }
+        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(getActivity(), new String[]{Manifest.permission.SEND_SMS}, 7731);
+            call.reject("permission requested");
+            return;
+        }
+        try {
+            SmsManager sm = SmsManager.getDefault();
+            ArrayList<String> parts = sm.divideMessage(text);
+            sm.sendMultipartTextMessage(phone, null, parts, null, null);
+            JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
+        } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
     }
 }
