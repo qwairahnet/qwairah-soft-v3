@@ -1,0 +1,4 @@
+node_modules
+src/_base_patched.js
+*.apk
+release-apk

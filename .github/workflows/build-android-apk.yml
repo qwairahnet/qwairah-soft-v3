@@ -1,0 +1,107 @@
+name: Build Qwairah Soft Android APK & AAB
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '20.0'
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build web bundle (www/index.html)
+        run: npm run build
+
+      - name: Add Android platform
+        run: |
+          if [ ! -d android ]; then npx cap add android; fi
+
+      - name: Apply native overrides (plugin, permissions, icons)
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y imagemagick
+          bash scripts/setup-android.sh
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Generate Release Keystore & Configure Signing
+        env:
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_DNAME: ${{ secrets.ANDROID_KEY_DNAME }}
+        run: |
+          mkdir -p android/keystore
+          DNAME_VAL="${KEY_DNAME:-CN=Qwairah Soft, OU=IT, O=Qwairah Net, L=Aden, C=YE}"
+          keytool -genkeypair -v \
+            -keystore android/keystore/qwairah-release.jks \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -alias "$KEY_ALIAS" \
+            -storepass "$STORE_PASS" \
+            -keypass "$KEY_PASS" \
+            -dname "$DNAME_VAL"
+
+          cat << 'GRADLE_SIGN' > android/signing.gradle
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("../keystore/qwairah-release.jks")
+                      storePassword System.getenv("STORE_PASS")
+                      keyAlias System.getenv("KEY_ALIAS")
+                      keyPassword System.getenv("KEY_PASS")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                      shrinkResources false
+                  }
+              }
+          }
+          GRADLE_SIGN
+
+          if ! grep -q "signing.gradle" android/app/build.gradle; then
+            echo 'apply from: "../signing.gradle"' >> android/app/build.gradle
+          fi
+
+      - name: Build debug APK & signed release AAB
+        working-directory: android
+        env:
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug bundleRelease --no-daemon
+
+      - name: Upload APK, AAB, and Keystore backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: qwairah-soft-release-artifacts
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+            android/keystore/qwairah-release.jks

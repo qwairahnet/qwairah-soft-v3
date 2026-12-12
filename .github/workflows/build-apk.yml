@@ -1,0 +1,172 @@
+name: Build Qwairah Soft APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build web bundle if build.mjs exists
+        run: |
+          if [ -f "build.mjs" ]; then
+            npm install --no-audit --no-fund typescript
+            node build.mjs
+          fi
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Prepare Android WebView project with custom icon
+        run: |
+          mkdir -p android/app/src/main/java/com/qwairah/soft
+          mkdir -p android/app/src/main/res/layout
+          mkdir -p android/app/src/main/res/values
+          mkdir -p android/app/src/main/assets
+
+          if [ -d "www" ]; then
+            cp -r www/* android/app/src/main/assets/
+          elif [ -f "index.html" ]; then
+            cp index.html android/app/src/main/assets/index.html
+          fi
+
+          cat > android/settings.gradle <<'SETTINGS'
+          rootProject.name = "QwairahSoft"
+          include ':app'
+          SETTINGS
+
+          cat > android/build.gradle <<'ROOTGRADLE'
+          buildscript {
+            repositories {
+              google()
+              mavenCentral()
+            }
+            dependencies {
+              classpath "com.android.tools.build:gradle:8.2.2"
+            }
+          }
+          allprojects {
+            repositories {
+              google()
+              mavenCentral()
+            }
+          }
+          ROOTGRADLE
+
+          cat > android/app/build.gradle <<'APPGRADLE'
+          plugins {
+            id 'com.android.application'
+          }
+          android {
+            namespace "com.qwairah.soft"
+            compileSdk 34
+            defaultConfig {
+              applicationId "com.qwairah.soft"
+              minSdk 23
+              targetSdk 34
+              versionCode 1
+              versionName "1.0"
+            }
+            buildTypes {
+              release {
+                minifyEnabled false
+              }
+              debug {
+                minifyEnabled false
+              }
+            }
+          }
+          dependencies {
+            implementation "androidx.appcompat:appcompat:1.6.1"
+            implementation "androidx.webkit:webkit:1.8.0"
+          }
+          APPGRADLE
+
+          cat > android/app/src/main/res/values/strings.xml <<'STRINGS'
+          <resources>
+            <string name="app_name">قويره سوفت</string>
+          </resources>
+          STRINGS
+
+          cat > android/app/src/main/res/layout/activity_main.xml <<'LAYOUT'
+          <?xml version="1.0" encoding="utf-8"?>
+          <WebView xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/webview"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent" />
+          LAYOUT
+
+          cat > android/app/src/main/java/com/qwairah/soft/MainActivity.java <<'JAVA'
+          package com.qwairah.soft;
+
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import androidx.appcompat.app.AppCompatActivity;
+
+          public class MainActivity extends AppCompatActivity {
+            @Override
+            protected void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              setContentView(R.layout.activity_main);
+              WebView webView = findViewById(R.id.webview);
+              WebSettings settings = webView.getSettings();
+              settings.setJavaScriptEnabled(true);
+              settings.setDomStorageEnabled(true);
+              settings.setAllowFileAccess(true);
+              webView.setWebViewClient(new WebViewClient());
+              webView.loadUrl("file:///android_asset/index.html");
+            }
+          }
+          JAVA
+
+          cat > android/app/src/main/AndroidManifest.xml <<'MANIFEST'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET" />
+            <application
+                android:label="@string/app_name"
+                android:icon="@mipmap/ic_launcher"
+                android:roundIcon="@mipmap/ic_launcher_round"
+                android:usesCleartextTraffic="true">
+              <activity
+                  android:name=".MainActivity"
+                  android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          MANIFEST
+
+      - name: Build APK and rename to qwairah_soft.apk
+        run: |
+          cd android
+          gradle assembleDebug
+          mkdir -p ../release-apk
+          cp app/build/outputs/apk/debug/app-debug.apk "../release-apk/qwairah_soft.apk"
+
+      - name: Upload qwairah_soft.apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qwairah_soft_apk
+          path: release-apk/qwairah_soft.apk
