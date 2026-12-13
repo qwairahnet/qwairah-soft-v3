@@ -1,0 +1,100 @@
+// build.mjs — يجمع src/base.html + الوحدات → www/index.html
+import fs from 'fs';
+import path from 'path';
+import {createRequire} from 'module';
+const require=createRequire(import.meta.url);
+let ts;
+for(const p of ['typescript','/opt/node22/lib/node_modules/typescript','/usr/lib/node_modules/typescript','/usr/local/lib/node_modules/typescript']){try{ts=require(p);break}catch(e){}}
+if(!ts){console.error('typescript غير متوفر');process.exit(1)}
+const R=p=>path.join(path.dirname(new URL(import.meta.url).pathname),p);
+const rd=p=>fs.readFileSync(R(p),'utf8');
+
+const MODS=['mod_core','mod_users','mod_sqlite','mod_voice','mod_barcode','mod_sync','mod_cloudbak','mod_p3','mod_p3b','mod_p3c','mod_p4','mod_p5','mod_assets','mod_p6','mod_ui'];
+let base=rd('src/base_script.js');
+for(const n of ['saveInvoice','saveVoucher','saveJournal','saveExchange','removeDoc']){if(base.split('function '+n+'(').length!==2){console.error('rename fail',n);process.exit(2)}base=base.replace('function '+n+'(','function '+n+'_o(')}
+const mods=MODS.map(m=>rd('src/'+m+'.js'));
+
+function parse(src){return ts.createSourceFile('x.js',src,ts.ScriptTarget.ES2022,true,ts.ScriptKind.JS)}
+function declNames(st){
+ if(ts.isFunctionDeclaration(st)&&st.name)return[st.name.text];
+ if(ts.isVariableStatement(st))return st.declarationList.declarations.flatMap(d=>ts.isIdentifier(d.name)?[d.name.text]:[]);
+ return[];
+}
+const modNames=new Set();
+for(const m of mods){const sf=parse(m);sf.statements.forEach(s=>declNames(s).forEach(n=>modNames.add(n)))}
+
+/* 1) إزالة تعريفات القاعدة التي تعيد الوحدات تعريفها + العبارات المحددة */
+const sf=parse(base);
+const cuts=[];let removed=[];
+for(const st of sf.statements){
+ const names=declNames(st);
+ const txt=st.getText(sf);
+ let drop=false;
+ if(names.length&&names.every(n=>modNames.has(n)))drop=true;
+ else if(names.some(n=>modNames.has(n))){console.warn('تصريح جزئي:',names)}
+ if(ts.isExpressionStatement(st)){
+  if(/^window\.addEventListener\('popstate'/.test(txt))drop=true;
+  if(/^\(async function boot\(\)/.test(txt))drop=true;
+ }
+ if(drop){cuts.push([st.getFullStart(),st.getEnd()]);removed.push(names[0]||txt.slice(0,30))}
+}
+cuts.sort((a,b)=>b[0]-a[0]).forEach(([s,e])=>{base=base.slice(0,s)+'\n'+base.slice(e)});
+console.log('removed from base:',removed.length);
+
+/* 2) رقعات نصية */
+function patch(label,from,to,all=false){
+ const isRe=from instanceof RegExp;
+ const count=isRe?(base.match(new RegExp(from.source,from.flags.includes('g')?from.flags:from.flags+'g'))||[]).length:base.split(from).length-1;
+ if(count!==1&&!all){console.error('PATCH FAIL',label,'matches:',count);process.exit(2)}
+ base=isRe?base.replace(from,()=>to):base.split(from).join(to);
+}
+patch('docBody head',/const head=\(PR\.showData&&PR\.showHeaderBox\)\?[^\n]*\n/, 'const head=printHeader();\n');
+patch('exchange image',"number:V('ex_no'),notes:V('ex_notes')};","number:V('ex_no'),notes:V('ex_notes'),image:window.img_ex_cam||''};");
+patch('exchange imgField',"${fld('ملاحظات',inp('ex_notes',''))}</div><div class=\"sumbar\"","${fld('ملاحظات',inp('ex_notes',''))}${imgField('ex_cam')}</div><div class=\"sumbar\"");
+patch('acc old phone',"Object.assign(ed,{name:d.name.trim(),phone:","window.__oldPhone=ed.phone;Object.assign(ed,{name:d.name.trim(),phone:");
+patch('acc saved hook',"toast(ed?'تم حفظ الحساب':'تم إنشاء الحساب ✔','ok');","toast(ed?'تم حفظ الحساب':'تم إنشاء الحساب ✔','ok');try{p3AccSaved(a||ed,ed?window.__oldPhone:'')}catch(e){}");
+patch('personal prog field',/\n\s*\$\{fld\('المهندس والمبرمج المحاسبي',inp\('p_prog',[^\n]*\n/,"\n");
+patch('personal phones',"${fld('رقم الجوال / الهاتف',inp('p_phone',P.phone,'type=\"tel\" dir=\"ltr\"'))}","${fld('أرقام الجوال (رقم في كل سطر)',`<textarea id=\"p_phones\" rows=\"3\" dir=\"ltr\">${esc((P.phones&&P.phones.length?P.phones:[P.phone,P.phone2].filter(Boolean)).join('\\n'))}</textarea>`)}${fld('البريد / Gmail (في كل سطر)',`<textarea id=\"p_emails\" rows=\"2\" dir=\"ltr\">${esc((P.emails&&P.emails.length?P.emails:[P.email].filter(Boolean)).join('\\n'))}</textarea>`)}");
+patch('personal sign button',"<button class=\"btn orange\" style=\"margin-top:10px\" onclick=\"savePersonal()\">💾 حفظ البيانات</button>","<button class=\"btn orange\" style=\"margin-top:10px\" onclick=\"savePersonal()\">💾 حفظ البيانات</button> <button class=\"btn gold\" style=\"margin-top:10px\" onclick=\"go('sign')\">✍️ التوقيع والختم</button>");
+patch('print stamp',"${P.signature?`<img src=\"${P.signature}\">`:''}التوقيع / الختم","${P.signature?`<img src=\"${P.signature}\">`:''}${P.stamp?`<img src=\"${P.stamp}\" style=\"height:70px;opacity:.9\">`:''}التوقيع / الختم");
+patch('dev badge',/\s*<div class="dev-badge">[^\n]*<\/div>\n/,'\n');
+patch('docBody foot',"<div class=\"pfoot\">${esc(P.name)} — ${esc(P.programmer||'المهندس والمبرمج المحاسبي / محمد عبدالله عبدالله علي قويره')} • طُبع","<div class=\"pfoot\">${esc(P.name)} • طُبع");
+patch('docBody barcode+raw','<div class="pmeta">${meta}</div>${secs}','<div class="pmeta">${meta}</div>${docBarcode(d)}${d.raw||\'\'}${secs}');
+patch('print css',"@page{size:A4;margin:10mm}`;",".ph3{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;border-bottom:3px double #0d6e3f;padding-bottom:10px;margin-bottom:10px}.ph3 .ar{text-align:right}.ph3 .en{text-align:left;direction:ltr}.ph3 b{font-size:1.35em;color:#0d6e3f}.ph3 div{font-size:.88em;color:#333}.ph3 .lg{text-align:center}.ph3 .lg img{max-width:150px;object-fit:contain}.bcbox{text-align:left;direction:ltr;margin:4px 0}@page{size:A4;margin:10mm}`;");
+patch('tabs list',"['security','🔐 الأمان'],\n  ['users','👥 إدارة المستخدمين والصلاحيات'],","['users','👥 المستخدمون والصلاحيات'],\n  ['p3','🧩 ميزات متقدمة'],['p4','🧠 خدمات ذكية'],['p5','🎨 التصميم والصوت'],['sync','🔄 المزامنة'],['hdr','🖨️ ترويسة الطباعة'],['look','🎛️ الشكل والأزرار'],['monthly','📅 شهري وترخيص'],");
+patch('tab dispatch'," ],STAB,'setSTab');\n let b='';\n"," ],STAB,'setSTab');\n let b='';{const X=(STAB==='sync')?syncTabHtml()+cloudBakCardHtml():(STAB==='p3')?p3TabHtml():(STAB==='p4')?p4TabHtml():(STAB==='p5')?p5TabHtml():extraTabHtml(STAB);if(X!==null&&X!==undefined)b=X}\n");
+for(const k of ['voice','security','users']) patch('disable tab '+k,`if(STAB==='${k}'){`,`if(false&&STAB==='${k}'){`);
+patch('lookup barcode',"normName(it.code).includes(q))","normName(it.code).includes(q)||(it.barcode&&String(it.barcode).includes(inpEl.value.trim())))");
+patch('lookup exact barcode',"const list=DB.items.filter(it=>!q","const bm=inpEl.value.trim().length>=6&&DB.items.find(it=>it.barcode&&String(it.barcode)===inpEl.value.trim());if(bm){selectItemLookup(id,bm.id);return}\n const list=DB.items.filter(it=>!q");
+patch('scan button',"${voiceBtn('le_item','function(){openItemLookup(\\'le_item\\')}')}","${voiceBtn('le_item','function(){openItemLookup(\\'le_item\\')}')}${scanBtn('le_item')}");
+fs.writeFileSync(R('src/_base_patched.js'),base);
+
+/* 3) تجميع السكربت */
+const bootIdx=base.length;
+const script=base+'\n/* ===== الوحدات ===== */\n'+mods.join('\n\n')+'\n';
+
+/* 4) HTML */
+let html=rd('src/base.html');
+const scriptStart=html.indexOf("<script>'use strict';");
+const scriptEnd=html.lastIndexOf('</script>');
+if(scriptStart<0||scriptEnd<0){console.error('script bounds');process.exit(3)}
+let head=html.slice(0,scriptStart),tail=html.slice(scriptEnd+9);
+function hp(label,re,to){const m=head.match(re);if(!m){console.error('HTML PATCH FAIL',label);process.exit(4)}head=head.replace(re,()=>to)}
+const css=rd('src/patch.css');
+hp('css',/<\/head>/,`<style id="qw-v5">${css}</style>\n</head>`);
+hp('favicon',/<link[^>]*rel="icon"[^>]*>/,'<link rel="icon" href="data:,">');
+hp('splash',/<div id="splash">[\s\S]*?<div id="lock" hidden>/,rd('src/splash.html')+'\n<div id="lock" hidden>');
+hp('lock',/<div id="lock" hidden>[\s\S]*?<div id="app" hidden>/,rd('src/lock.html')+'\n<div id="app" hidden>');
+hp('app',/<div id="app" hidden>[\s\S]*?<div id="modal-root"><\/div>/,rd('src/app.html')+'\n<div id="modal-root"></div>');
+html=head+'<script>'+script.replace(/<\/script>/g,'<\\/script>')+'</script>'+tail;
+const logo=fs.readFileSync(R('src/logo.webp')).toString('base64');
+html=html.split('__LOGO_DATA_URI__').join('data:image/webp;base64,'+logo);
+if(/DATAURI/.test(html)){console.error('DATAURI leftover');process.exit(5)}
+fs.mkdirSync(R('www'),{recursive:true});
+fs.writeFileSync(R('www/index.html'),html);
+fs.copyFileSync(R('www/QWAIRAH_SOFT.png'),R('www/QWAIRAH_SOFT.png'));
+console.log('OK www/index.html',(html.length/1024).toFixed(0)+'KB');
+
+/* لوحة التفعيل: تُولَّد من القالب مع الشعار */
+{const tp=R('tools/activation_generator.tpl.html'),out=R('tools/activation_generator.html');
+ if(fs.existsSync(tp)){let t=fs.readFileSync(tp,'utf8');t=t.split('__LOGO__').join('data:image/webp;base64,'+logo);try{fs.chmodSync(out,0o644)}catch(e){}fs.writeFileSync(out,t);console.log('OK tools/activation_generator.html')}}
