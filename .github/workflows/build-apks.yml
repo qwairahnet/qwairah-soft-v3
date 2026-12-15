@@ -48,6 +48,14 @@ jobs:
           cp tools/activation_generator.html apps/generator/www/index.html
           cp apps/soft/www/index.html android-soft/app/src/main/assets/public/index.html
           cp apps/generator/www/index.html android-generator/app/src/main/assets/public/index.html
+          if [ -f package.json ] && grep -q "@capacitor/core" package.json; then
+            if [ -d android ]; then
+              npx cap sync android || true
+            elif [ -d android-soft ]; then
+              ln -s android-soft android && npx cap sync android || true; rm -f android
+            fi
+          fi
+          bash scripts/setup-android.sh
 
       - name: Prepare Release Keystore (from Secrets or temporary fallback)
         id: keystore
