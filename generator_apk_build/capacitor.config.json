@@ -1,0 +1,8 @@
+{
+  "appId": "com.qwairah.keygen",
+  "appName": "مولد قويره سوفت",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  }
+}

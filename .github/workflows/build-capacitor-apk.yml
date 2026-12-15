@@ -1,0 +1,85 @@
+name: Build Qawera Soft Capacitor APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup pnpm
+        run: |
+          corepack enable || true
+          corepack prepare pnpm@latest --activate || npm install -g pnpm
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install dependencies and build web app
+        env:
+          PORT: "3000"
+          BASE_PATH: "./"
+          NODE_ENV: "production"
+        run: |
+          pnpm config set dangerously-allow-all-builds true
+          pnpm install --no-frozen-lockfile
+          pnpm rebuild esbuild || true
+          pnpm --filter @workspace/qawera-soft run build
+          ls -la artifacts/qawera-soft/dist/public
+
+      - name: Setup Android SDK
+        run: |
+          SDK_DIR="$HOME/android-sdk"
+          mkdir -p "$SDK_DIR/cmdline-tools"
+          cd "$SDK_DIR/cmdline-tools"
+          curl -fSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
+          unzip -q cmdline-tools.zip
+          rm -rf latest cmdline-tools.zip
+          if [ -d "cmdline-tools" ]; then
+            mv cmdline-tools latest
+          fi
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses > /dev/null
+          "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+
+      - name: Initialize Capacitor and build Android APK
+        env:
+          PORT: "3000"
+          BASE_PATH: "./"
+          ANDROID_HOME: /home/runner/android-sdk
+          ANDROID_SDK_ROOT: /home/runner/android-sdk
+          GRADLE_OPTS: "-Dorg.gradle.daemon=false -Xmx3g"
+        run: |
+          cd artifacts/qawera-soft
+          pnpm add --filter @workspace/qawera-soft -D @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx --yes cap init "Qwairah Soft" "com.qawera.soft" --web-dir=dist/public
+          npx --yes cap add android
+          python3 -c 'p="android/app/src/main/res/values/strings.xml"; s=open(p,encoding="utf-8").read().replace(">Qwairah Soft<",">قـويـره سوفت<"); open(p,"w",encoding="utf-8").write(s)'
+          npx --yes cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Collect APK
+        run: |
+          mkdir -p apk_out
+          find artifacts/qawera-soft/android -name "*.apk" -path "*/debug/*" -exec cp {} apk_out/qwairah-soft-debug.apk \;
+          ls -lh apk_out/
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qwairah-soft-apk
+          path: apk_out/*.apk
