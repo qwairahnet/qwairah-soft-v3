@@ -9,10 +9,6 @@ on:
 jobs:
   build-apks:
     runs-on: ubuntu-latest
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,56 +42,6 @@ jobs:
           done
           cp -rf apps/soft/www/* android-soft/app/src/main/assets/public/ 2>/dev/null || true
           cp -rf apps/generator/www/* android-generator/app/src/main/assets/public/ 2>/dev/null || true
-
-      - name: Ensure capacitor-cordova-android-plugins gradle files exist
-        run: |
-          for proj in android-soft android-generator; do
-            d="$proj/capacitor-cordova-android-plugins"
-            mkdir -p "$d/src/main/libs"
-            cat << 'GRADLE_EOF' > "$d/cordova.variables.gradle"
-ext {
-    minSdkVersion = rootProject.hasProperty("minSdkVersion") ? rootProject.ext.minSdkVersion : 23
-    compileSdkVersion = rootProject.hasProperty("compileSdkVersion") ? rootProject.ext.compileSdkVersion : 34
-    targetSdkVersion = rootProject.hasProperty("targetSdkVersion") ? rootProject.ext.targetSdkVersion : 34
-    androidxActivityVersion = rootProject.hasProperty("androidxActivityVersion") ? rootProject.ext.androidxActivityVersion : "1.8.0"
-    androidxAppCompatVersion = rootProject.hasProperty("androidxAppCompatVersion") ? rootProject.ext.androidxAppCompatVersion : "1.6.1"
-    androidxCoreKtxVersion = rootProject.hasProperty("androidxCoreKtxVersion") ? rootProject.ext.androidxCoreKtxVersion : "1.12.0"
-    androidxFragmentVersion = rootProject.hasProperty("androidxFragmentVersion") ? rootProject.ext.androidxFragmentVersion : "1.6.2"
-    androidxWebkitVersion = rootProject.hasProperty("androidxWebkitVersion") ? rootProject.ext.androidxWebkitVersion : "1.9.0"
-    junitVersion = rootProject.hasProperty("junitVersion") ? rootProject.ext.junitVersion : "4.13.2"
-    androidxJunitVersion = rootProject.hasProperty("androidxJunitVersion") ? rootProject.ext.androidxJunitVersion : "1.1.5"
-    androidxEspressoCoreVersion = rootProject.hasProperty("androidxEspressoCoreVersion") ? rootProject.ext.androidxEspressoCoreVersion : "3.5.1"
-    cordovaAndroidVersion = rootProject.hasProperty("cordovaAndroidVersion") ? rootProject.ext.cordovaAndroidVersion : "12.0.1"
-}
-GRADLE_EOF
-            if [ ! -f "$d/build.gradle" ]; then
-              cat << 'PLUG_EOF' > "$d/build.gradle"
-apply plugin: 'com.android.library'
-
-android {
-    namespace "capacitor.cordova.android.plugins"
-    compileSdk rootProject.hasProperty("compileSdkVersion") ? rootProject.ext.compileSdkVersion : 34
-    defaultConfig {
-        minSdk rootProject.hasProperty("minSdkVersion") ? rootProject.ext.minSdkVersion : 23
-        targetSdk rootProject.hasProperty("targetSdkVersion") ? rootProject.ext.targetSdkVersion : 34
-    }
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
-}
-
-dependencies {
-    implementation fileTree(dir: 'src/main/libs', include: ['*.jar'])
-    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
-}
-
-if (file('cordova.variables.gradle').exists()) {
-    apply from: 'cordova.variables.gradle'
-}
-PLUG_EOF
-            fi
-          done
 
       - name: Build Qwairah Soft APK
         run: |
