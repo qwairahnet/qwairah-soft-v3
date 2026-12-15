@@ -13,6 +13,18 @@ fi
 for APP_DIR in "${TARGETS[@]}"; do
   echo "Configuring compatibility for: $APP_DIR"
 
+  # معالجة نقص cordova.variables.gradle إذا كان مستدعى في capacitor.build.gradle
+  CORDOVA_GRADLE="$APP_DIR/capacitor-cordova-android-plugins/cordova.variables.gradle"
+  CAP_BUILD_GRADLE="$APP_DIR/app/capacitor.build.gradle"
+  if [ -f "$CAP_BUILD_GRADLE" ] && grep -q "cordova.variables.gradle" "$CAP_BUILD_GRADLE" && [ ! -f "$CORDOVA_GRADLE" ]; then
+    mkdir -p "$(dirname "$CORDOVA_GRADLE")"
+    cat << 'CORDOVA_EOF' > "$CORDOVA_GRADLE"
+ext {
+    cdvMinSdkVersion = 22
+}
+CORDOVA_EOF
+  fi
+
   if [ -f "$APP_DIR/variables.gradle" ]; then
     sed -i -E "s/(minSdkVersion[[:space:]]*=[[:space:]]*)[0-9]+/\122/" "$APP_DIR/variables.gradle"
   fi
