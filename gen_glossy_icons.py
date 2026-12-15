@@ -1,4 +1,4 @@
-import os, math
+import os
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 def find_first(candidates):
@@ -25,64 +25,80 @@ sizes = {
 }
 
 def make_glossy_emerald_gold_bg(px, mode="emerald_gold"):
-    # إنشاء خلفية متدرجة أخضر زمردي لامع وذهبي لامع تملأ كامل المربع
-    base = Image.new("RGBA", (px, px), (5, 25, 16, 255))
+    base = Image.new("RGBA", (px, px), (5, 20, 14, 255))
     draw = ImageDraw.Draw(base)
 
+    # تدرج غني من الأخضر الزمردي اللامع إلى الذهبي اللامع
     for y in range(px):
         t = y / max(1, px - 1)
         if mode == "gold_emerald":
-            # تدرج ذهبي لامع إلى أخضر زمردي غني
-            r = int(212 * (1 - t) + 6 * t)
-            g = int(170 * (1 - t) + 92 * t)
-            b = int(38 * (1 - t) + 46 * t)
+            r = int(218 * (1 - t) + 7 * t)
+            g = int(175 * (1 - t) + 115 * t)
+            b = int(42 * (1 - t) + 55 * t)
         else:
-            # تدرج أخضر زمردي لامع إلى ذهبي دافئ في الأسفل
-            r = int(8 * (1 - t) + 185 * t)
-            g = int(138 * (1 - t) + 145 * t)
-            b = int(66 * (1 - t) + 32 * t)
+            r = int(6 * (1 - t) + 195 * t)
+            g = int(155 * (1 - t) + 152 * t)
+            b = int(74 * (1 - t) + 34 * t)
         draw.line([(0, y), (px, y)], fill=(r, g, b, 255))
 
-    # إضافة لمعان وبريق على الزوايا والأطراف
+    # لمعان ذهبي وأخضر على الجانبين الأيمن والأيسر والزوايا
     glow = Image.new("RGBA", (px, px), (0, 0, 0, 0))
     gdraw = ImageDraw.Draw(glow)
-    r1 = max(8, int(px * 0.42))
-    # بريق ذهبي لامع في الزاوية العلوية اليمنى والعلوية اليسرى
-    gdraw.ellipse([-r1 // 2, -r1 // 2, r1, r1], fill=(255, 223, 95, 130))
-    gdraw.ellipse([px - r1, -r1 // 2, px + r1 // 2, r1], fill=(45, 235, 115, 120))
-    # بريق أخضر/ذهبي لامع في الزوايا السفلية
-    gdraw.ellipse([-r1 // 2, px - r1, r1, px + r1 // 2], fill=(255, 210, 65, 115))
-    gdraw.ellipse([px - r1, px - r1, px + r1 // 2, px + r1 // 2], fill=(20, 195, 95, 130))
+    r1 = max(10, int(px * 0.45))
 
-    glow = glow.filter(ImageFilter.GaussianBlur(radius=max(3, px // 10)))
-    combined = Image.alpha_composite(base, glow)
-    return combined
+    # جانب أيسر وأيمن بلمعة ذهبية وخضراء
+    gdraw.ellipse([-r1 // 2, int(px * 0.12), r1, int(px * 0.88)], fill=(255, 218, 75, 135))
+    gdraw.ellipse([px - r1, int(px * 0.12), px + r1 // 2, int(px * 0.88)], fill=(35, 220, 105, 135))
 
-def build_full_bleed_icon(src_path, px, mode):
-    bg = make_glossy_emerald_gold_bg(px, mode=mode)
+    # بريق الزوايا الأربع
+    gdraw.ellipse([-r1 // 2, -r1 // 2, r1, r1], fill=(255, 226, 95, 140))
+    gdraw.ellipse([px - r1, -r1 // 2, px + r1 // 2, r1], fill=(60, 240, 125, 130))
+    gdraw.ellipse([-r1 // 2, px - r1, r1, px + r1 // 2], fill=(255, 212, 64, 130))
+    gdraw.ellipse([px - r1, px - r1, px + r1 // 2, px + r1 // 2], fill=(25, 205, 100, 140))
+
+    glow = glow.filter(ImageFilter.GaussianBlur(radius=max(3, px // 9)))
+    return Image.alpha_composite(base, glow)
+
+def build_soft_full_contain_icon(src_path, px):
+    bg = make_glossy_emerald_gold_bg(px, mode="emerald_gold")
     im = Image.open(src_path).convert("RGBA")
 
-    # ملء الإطار بالكامل تقريباً (94%) مع الحفاظ على التوازن وتقليل قص الحواف قدر الإمكان
+    # إزالة السواد الخالص القريب من الحواف لجعل الشعار يندمج مع الخلفية اللامعة
+    px_data = im.getdata()
+    cleaned = []
+    for r, g, b, a in px_data:
+        if r < 14 and g < 14 and b < 14:
+            cleaned.append((r, g, b, 0))
+        else:
+            cleaned.append((r, g, b, a))
+    im.putdata(cleaned)
+
+    # احتواء كامل (contain) بنسبة 84% ليظهر الشعار كاملاً دون أي قص
+    target_box = int(px * 0.84)
+    fitted = ImageOps.contain(im, (target_box, target_box), method=Image.Resampling.LANCZOS)
+
+    ox = (px - fitted.width) // 2
+    oy = (px - fitted.height) // 2
+    bg.paste(fitted, (ox, oy), fitted)
+
+    # إطار ذهبي لامع خفيف حول الإطار الكامل
+    draw = ImageDraw.Draw(bg)
+    bw = max(1, px // 48)
+    draw.rectangle([bw, bw, px - bw - 1, px - bw - 1], outline=(255, 215, 64, 220), width=bw)
+    return bg
+
+def build_gen_icon(src_path, px):
+    bg = make_glossy_emerald_gold_bg(px, mode="gold_emerald")
+    im = Image.open(src_path).convert("RGBA")
     target_box = int(px * 0.94)
-    # إذا كانت الصورة مرتفعة جداً نستخدم fit/cover متوازن ثم ندمج مع الخلفية اللامعة
-    filled = ImageOps.fit(im, (target_box, target_box), method=Image.Resampling.LANCZOS, centering=(0.5, 0.42))
-
-    # إضافة إطار خفيف لامع حول الصورة لتندمج بسلاسة مع الزوايا اللامعة
-    frame_draw = ImageDraw.Draw(bg)
-    border_w = max(1, px // 48)
-    frame_draw.rectangle(
-        [border_w, border_w, px - border_w - 1, px - border_w - 1],
-        outline=(255, 215, 64, 210),
-        width=border_w
-    )
-
+    filled = ImageOps.fit(im, (target_box, target_box), method=Image.Resampling.LANCZOS, centering=(0.5, 0.45))
     offset = (px - target_box) // 2
     bg.paste(filled, (offset, offset), filled)
     return bg
 
-for proj, src, mode in [
-    ("android-soft", soft_src, "emerald_gold"),
-    ("android-generator", gen_src, "gold_emerald"),
+for proj, src, kind in [
+    ("android-soft", soft_src, "soft"),
+    ("android-generator", gen_src, "gen"),
 ]:
     res_root = os.path.join(proj, "app", "src", "main", "res")
     if not os.path.isdir(res_root) or not src:
@@ -99,8 +115,8 @@ for proj, src, mode in [
     for folder, px in sizes.items():
         d = os.path.join(res_root, folder)
         os.makedirs(d, exist_ok=True)
-        icon = build_full_bleed_icon(src, px, mode=mode)
+        icon = build_soft_full_contain_icon(src, px) if kind == "soft" else build_gen_icon(src, px)
         for fn in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
             icon.save(os.path.join(d, fn), format="PNG")
 
-    print(f"تم توليد أيقونات تملأ الخلفية بلمعة ذهبي/أخضر لـ {proj} من: {src}")
+    print(f"تم توليد أيقونة {proj} بنجاح من: {src}")
