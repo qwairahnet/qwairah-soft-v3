@@ -28,6 +28,12 @@ jobs:
         run: |
           npm ci --no-audit --no-fund || npm install --no-audit --no-fund
           npm run build
+          if [ -d android ]; then
+            npx cap sync android
+          elif [ -d android-soft ] && [ ! -d android ]; then
+            ln -s android-soft android && npx cap sync android && rm -f android
+          fi
+          bash scripts/setup-android.sh || true
           mkdir -p apps/soft/www apps/generator/www android-soft/app/src/main/assets/public android-generator/app/src/main/assets/public
           [ -f www/index.html ] && cp -f www/index.html apps/soft/www/index.html || true
           if [ -f tools/activation_generator.html ]; then

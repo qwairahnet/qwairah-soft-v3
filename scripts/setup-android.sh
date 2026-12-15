@@ -1,82 +1,109 @@
 #!/usr/bin/env bash
 set -e
 
-TARGETS=()
-[ -d "android-soft" ] && TARGETS+=("android-soft")
-[ -d "android-generator" ] && TARGETS+=("android-generator")
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PLUGIN_SRC="$ROOT_DIR/native-plugins/com/qwairah/soft/QwairahNative.java"
 
-if [ ${#TARGETS[@]} -eq 0 ]; then
-  echo "لم يتم العثور على مجلدي android-soft أو android-generator"
-  exit 1
+TARGETS=()
+for d in android android-soft android-generator; do
+  if [ -d "$ROOT_DIR/$d/app/src/main" ]; then
+    TARGETS+=("$ROOT_DIR/$d")
+  fi
+done
+
+if [ "${#TARGETS[@]}" -eq 0 ]; then
+  echo "No Android project directories found yet."
+  exit 0
 fi
 
-for APP_DIR in "${TARGETS[@]}"; do
-  echo "Configuring compatibility for: $APP_DIR"
+for proj in "${TARGETS[@]}"; do
+  MAIN_DIR="$proj/app/src/main"
+  JAVA_PKG_DIR="$MAIN_DIR/java/com/qwairah/soft"
+  RES_XML_DIR="$MAIN_DIR/res/xml"
+  MANIFEST="$MAIN_DIR/AndroidManifest.xml"
 
-  CORDOVA_DIR="$APP_DIR/capacitor-cordova-android-plugins"
-  CORDOVA_GRADLE="$CORDOVA_DIR/cordova.variables.gradle"
-  CORDOVA_BUILD_GRADLE="$CORDOVA_DIR/build.gradle"
-  CAP_BUILD_GRADLE="$APP_DIR/app/capacitor.build.gradle"
+  mkdir -p "$JAVA_PKG_DIR" "$RES_XML_DIR"
 
-  if [ -f "$CAP_BUILD_GRADLE" ] && grep -q "cordova.variables.gradle" "$CAP_BUILD_GRADLE" && [ ! -f "$CORDOVA_GRADLE" ]; then
-    mkdir -p "$CORDOVA_DIR"
-    cat << 'CORDOVA_EOF' > "$CORDOVA_GRADLE"
-ext {
-    cdvMinSdkVersion = 22
-}
-CORDOVA_EOF
+  # 1) نسخ QwairahNative.java
+  if [ -f "$PLUGIN_SRC" ]; then
+    cp -f "$PLUGIN_SRC" "$JAVA_PKG_DIR/QwairahNative.java"
   fi
 
-  if [ -d "$CORDOVA_DIR" ] || ([ -f "$CAP_BUILD_GRADLE" ] && grep -q "capacitor-cordova-android-plugins" "$CAP_BUILD_GRADLE"); then
-    mkdir -p "$CORDOVA_DIR"
-    if [ ! -f "$CORDOVA_BUILD_GRADLE" ] || ! grep -q "com.android.library" "$CORDOVA_BUILD_GRADLE"; then
-      cat << 'LIB_EOF' > "$CORDOVA_BUILD_GRADLE"
-apply plugin: 'com.android.library'
+  # 2) كتابة MainActivity.java مع تسجيل QwairahNative
+  cat << 'JAVA_EOF' > "$JAVA_PKG_DIR/MainActivity.java"
+package com.qwairah.soft;
 
-android {
-    namespace "capacitor.cordova.android.plugins"
-    compileSdk rootProject.ext.has("compileSdkVersion") ? rootProject.ext.compileSdkVersion : 34
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
 
-    defaultConfig {
-        minSdkVersion rootProject.ext.has("minSdkVersion") ? rootProject.ext.minSdkVersion : 22
-        targetSdkVersion rootProject.ext.has("targetSdkVersion") ? rootProject.ext.targetSdkVersion : 34
-    }
-
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(QwairahNative.class);
+        super.onCreate(savedInstanceState);
     }
 }
+JAVA_EOF
 
-if (file('cordova.variables.gradle').exists()) {
-    apply from: 'cordova.variables.gradle'
-}
-LIB_EOF
-    fi
+  # 3) إنشاء file_paths.xml لـ FileProvider
+  cat << 'XML_EOF' > "$RES_XML_DIR/file_paths.xml"
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="cache" path="." />
+    <cache-path name="qwairah_share" path="qwairah_share/" />
+    <cache-path name="qwairah_photos" path="qwairah_photos/" />
+    <files-path name="files" path="." />
+    <external-path name="external" path="." />
+    <external-cache-path name="external_cache" path="." />
+    <external-files-path name="external_files" path="." />
+</paths>
+XML_EOF
+
+  # 4) تحديث AndroidManifest.xml بالأذونات وFileProvider
+  if [ -f "$MANIFEST" ]; then
+    node -e '
+      const fs = require("fs");
+      const p = process.argv[1];
+      let xml = fs.readFileSync(p, "utf8");
+
+      const perms = [
+        "<uses-permission android:name=\"android.permission.INTERNET\" />",
+        "<uses-permission android:name=\"android.permission.CAMERA\" />",
+        "<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />",
+        "<uses-permission android:name=\"android.permission.READ_CONTACTS\" />",
+        "<uses-permission android:name=\"android.permission.SEND_SMS\" />",
+        "<uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\" android:maxSdkVersion=\"32\" />",
+        "<uses-permission android:name=\"android.permission.WRITE_EXTERNAL_STORAGE\" android:maxSdkVersion=\"29\" />"
+      ];
+
+      for (const perm of perms) {
+        const nameMatch = perm.match(/android:name="([^"]+)"/);
+        if (nameMatch && !xml.includes(nameMatch[1])) {
+          xml = xml.replace(/<manifest[^>]*>/, m => `${m}\n    ${perm}`);
+        }
+      }
+
+      if (!xml.includes("android.hardware.camera")) {
+        xml = xml.replace(/<manifest[^>]*>/, m => `${m}\n    <uses-feature android:name="android.hardware.camera" android:required="false" />`);
+      }
+
+      if (!xml.includes("androidx.core.content.FileProvider")) {
+        const providerBlock = `
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>`;
+        xml = xml.replace(/<\/application>/, `${providerBlock}\n    </application>`);
+      }
+
+      fs.writeFileSync(p, xml);
+    ' "$MANIFEST"
   fi
 
-  if [ -f "$APP_DIR/variables.gradle" ]; then
-    sed -i -E "s/(minSdkVersion[[:space:]]*=[[:space:]]*)[0-9]+/\122/" "$APP_DIR/variables.gradle"
-  fi
-
-  if [ -f "$APP_DIR/app/build.gradle" ]; then
-    python3 - "$APP_DIR/app/build.gradle" <<'GRADLE_PY'
-import sys, re
-
-gp = sys.argv[1]
-g = open(gp, encoding="utf-8").read()
-g = re.sub(r"(minSdkVersion\s+)[0-9]+", r"\g<1>22", g)
-
-if "abiFilters" not in g:
-    ndk_block = '        ndk {\n            abiFilters "armeabi-v7a", "arm64-v8a"\n        }\n'
-    g = re.sub(
-        r"(defaultConfig\s*\{[\s\S]*?versionName\s+[^\n]+\n)",
-        r"\1" + ndk_block,
-        g,
-        count=1
-    )
-
-open(gp, "w", encoding="utf-8").write(g)
-GRADLE_PY
-  fi
+  echo "Configured Android project: $proj"
 done
