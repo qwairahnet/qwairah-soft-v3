@@ -45,9 +45,14 @@ jobs:
 
       - name: Generate Android launcher icons from repo images
         run: |
+          python3 -m pip install --no-cache-dir --break-system-packages Pillow 2>/dev/null || pip install --no-cache-dir Pillow 2>/dev/null || true
           python3 - << 'PY'
-          import os, shutil
-          from PIL import Image
+          import os
+          try:
+              from PIL import Image
+          except ImportError:
+              print("PIL غير متاح، سيتم الاعتماد على ملفات mipmap الموجودة في المستودع")
+              raise SystemExit(0)
 
           def find_icon(candidates):
               for c in candidates:
