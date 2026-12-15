@@ -74,6 +74,12 @@ patch('lookup exact barcode',"const list=DB.items.filter(it=>!q","const bm=inpEl
 patch('scan button',"${voiceBtn('le_item','function(){openItemLookup(\\'le_item\\')}')}","${voiceBtn('le_item','function(){openItemLookup(\\'le_item\\')}')}${scanBtn('le_item')}");
 fs.writeFileSync(R('src/_base_patched.js'),base);
 
+
+patch("date display helper", "let INV={};", `function fmtD(d){if(!d)return"";const m=String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?\`<span style="white-space:nowrap;direction:ltr;display:inline-block">\${m[3]}-\${m[2]}-\${m[1]}</span>\`:\`<span style="white-space:nowrap;direction:ltr;display:inline-block">\${d}</span>\`;}
+let INV={};`);
+patch("invoices row date", "const rows=L.map(i=>[i.number,i.date,", "const rows=L.map(i=>[i.number,fmtD(i.date),");
+patch("vouchers row date", "const rows=L.map(v=>[v.number,v.date,", "const rows=L.map(v=>[v.number,fmtD(v.date),");
+
 /* 3) تجميع السكربت */
 const bootIdx=base.length;
 const script=base+'\n/* ===== الوحدات ===== */\n'+mods.join('\n\n')+'\n';
@@ -86,6 +92,9 @@ if(scriptStart<0||scriptEnd<0){console.error('script bounds');process.exit(3)}
 let head=html.slice(0,scriptStart),tail=html.slice(scriptEnd+9);
 function hp(label,re,to){const m=head.match(re);if(!m){console.error('HTML PATCH FAIL',label);process.exit(4)}head=head.replace(re,()=>to)}
 const css=rd('src/patch.css');
+
+hp("date input fix", /<\/head>/, `<style id="qw-date-fix">input[type="date"]{direction:ltr;text-align:left;min-width:145px;font-variant-numeric:tabular-nums}</style>\n</head>`);
+
 hp('css',/<\/head>/,`<style id="qw-v5">${css}</style>\n</head>`);
 hp('favicon',/<link[^>]*rel="icon"[^>]*>/,'<link rel="icon" href="data:,">');
 hp('splash',/<div id="splash">[\s\S]*?<div id="lock" hidden>/,rd('src/splash.html')+'\n<div id="lock" hidden>');
