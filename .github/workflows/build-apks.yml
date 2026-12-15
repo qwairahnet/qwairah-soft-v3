@@ -46,7 +46,23 @@ jobs:
 
       - name: Build Qwairah Soft APK
         run: |
-          cd android-soft
+          
+mkdir -p android-soft/capacitor-cordova-android-plugins android-generator/capacitor-cordova-android-plugins
+for d in android-soft/capacitor-cordova-android-plugins android-generator/capacitor-cordova-android-plugins; do
+  if [ ! -f "$d/cordova.variables.gradle" ]; then
+    cat << "GRADLE_EOF" > "$d/cordova.variables.gradle"
+ext {
+    minSdkVersion = 23
+    compileSdkVersion = 34
+    targetSdkVersion = 34
+    androidxAppCompatVersion = "1.6.1"
+    cordovaAndroidVersion = "12.0.1"
+}
+GRADLE_EOF
+  fi
+done
+
+cd android-soft
           chmod +x gradlew
           ./gradlew assembleDebug
 
