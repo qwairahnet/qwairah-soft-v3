@@ -350,3 +350,80 @@
     handlePlayTutorial: actions['play-tutorial']
   });
 })(window);
+
+
+function ensureMediaModal() {
+  let modal = document.getElementById('qwairah-media-viewer-modal');
+  if (modal) return modal;
+  modal = document.createElement('div');
+  modal.id = 'qwairah-media-viewer-modal';
+  modal.dir = 'rtl';
+  modal.style.cssText = 'display:none;position:fixed;inset:0;z-index:99999;background:rgba(2,12,8,0.95);flex-direction:column;padding:12px;gap:10px;font-family:"Tajawal",sans-serif;';
+  modal.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#06281a;border:1px solid #d4af37;border-radius:10px;padding:8px 12px;"><span id="qwairah-viewer-title" style="color:#ffd700;font-weight:800;font-size:14px;">معاينة الملف</span><div style="display:flex;gap:8px;"><button type="button" id="qwairah-viewer-external-btn" class="qwairah-fn-btn" style="padding:6px 10px;font-size:12px;">فتح في تطبيق آخر</button><button type="button" id="qwairah-viewer-close-btn" class="qwairah-fn-btn gold-accent" style="padding:6px 12px;font-size:12px;">رجوع / إغلاق</button></div></div><div id="qwairah-viewer-body" style="flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;border:1px solid rgba(212,175,55,0.4);border-radius:12px;background:#03120c;padding:8px;"></div>';
+  document.body.appendChild(modal);
+  document.getElementById('qwairah-viewer-close-btn').addEventListener('click', closeMediaModal);
+  modal.addEventListener('click', function(e){ if (e.target === modal) closeMediaModal(); });
+  return modal;
+}
+
+function closeMediaModal() {
+  const modal = document.getElementById('qwairah-media-viewer-modal');
+  if (modal && modal.style.display !== 'none') {
+    modal.style.display = 'none';
+    const body = document.getElementById('qwairah-viewer-body');
+    if (body) body.innerHTML = '';
+    return true;
+  }
+  return false;
+}
+
+async function openPdfSmart(src, external) {
+  const bridge = getBridge();
+  if (external && bridge && typeof bridge.openPdf === 'function') {
+    const res = await bridge.openPdf({ filePath: src, external: true });
+    setOutput(res);
+    return res;
+  }
+  const modal = ensureMediaModal();
+  document.getElementById('qwairah-viewer-title').textContent = 'عرض ملف PDF داخل التطبيق';
+  document.getElementById('qwairah-viewer-body').innerHTML = '<iframe src="' + src + '" style="width:100%;height:100%;min-height:72vh;border:none;background:#fff;border-radius:8px;"></iframe>';
+  document.getElementById('qwairah-viewer-external-btn').onclick = function(){ openPdfSmart(src, true); };
+  modal.style.display = 'flex';
+  setOutput({ ok: true, mode: 'internal-pdf', file: src });
+}
+
+async function openImageSmart(src, external) {
+  const bridge = getBridge();
+  if (external && bridge && typeof bridge.openImage === 'function') {
+    const res = await bridge.openImage({ imagePath: src, external: true });
+    setOutput(res);
+    return res;
+  }
+  const modal = ensureMediaModal();
+  document.getElementById('qwairah-viewer-title').textContent = 'معاينة الصورة (PNG / JPG)';
+  document.getElementById('qwairah-viewer-body').innerHTML = '<img src="' + src + '" alt="Preview" style="max-width:100%;max-height:80vh;object-fit:contain;border-radius:10px;border:1.5px solid #ffd700;" />';
+  document.getElementById('qwairah-viewer-external-btn').onclick = function(){ openImageSmart(src, true); };
+  modal.style.display = 'flex';
+  setOutput({ ok: true, mode: 'internal-image', image: src });
+}
+
+Object.assign(actions, {
+  'open-pdf-internal': function(el){ return openPdfSmart((el && el.getAttribute('data-pdf-path')) || 'guide.pdf', false); },
+  'open-pdf-external': function(el){ return openPdfSmart((el && el.getAttribute('data-pdf-path')) || 'guide.pdf', true); },
+  'open-img-internal': function(el){ return openImageSmart((el && el.getAttribute('data-image-path')) || 'QWAIRAH_SOFT.png', false); },
+  'open-img-external': function(el){ return openImageSmart((el && el.getAttribute('data-image-path')) || 'QWAIRAH_SOFT.png', true); },
+  'smart-back': function(){
+    if (closeMediaModal()) return { ok: true, back: 'closed-viewer' };
+    if (window.history && window.history.length > 1) { window.history.back(); return { ok: true, back: 'history' }; }
+    return { ok: true, back: 'root' };
+  }
+});
+
+document.addEventListener('qwairah:smart-back', function(e){
+  if (closeMediaModal()) { e.preventDefault(); }
+});
+document.addEventListener('backbutton', function(e){
+  if (closeMediaModal()) { e.preventDefault(); return; }
+  if (window.history && window.history.length > 1) { e.preventDefault(); window.history.back(); }
+}, false);
+window.addEventListener('popstate', function(){ closeMediaModal(); });

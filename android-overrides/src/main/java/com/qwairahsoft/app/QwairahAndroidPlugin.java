@@ -819,4 +819,82 @@ public class QwairahAndroidPlugin extends Plugin {
         stopAudioPlayer();
         super.handleOnDestroy();
     }
+
+    @PluginMethod
+    public void openPdf(PluginCall call) {
+        String filePath = call.getString("filePath", "");
+        String fileName = call.getString("fileName", "document.pdf");
+        boolean openExternal = Boolean.TRUE.equals(call.getBoolean("external", true));
+        try {
+            File f = new File(filePath);
+            if (!f.exists() && getContext() != null) {
+                File alt = new File(getContext().getFilesDir(), filePath);
+                if (alt.exists()) f = alt;
+            }
+            if (openExternal && f.exists() && getContext() != null && getActivity() != null) {
+                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                    getContext(),
+                    getContext().getPackageName() + ".fileprovider",
+                    f
+                );
+                android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+                intent.setDataAndType(uri, "application/pdf");
+                intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                getActivity().startActivity(android.content.Intent.createChooser(intent, "فتح ملف PDF بواسطة"));
+            }
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("mode", openExternal ? "external" : "internal");
+            ret.put("fileName", fileName);
+            ret.put("path", filePath);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("تعذر فتح ملف PDF: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void openImage(PluginCall call) {
+        String imagePath = call.getString("imagePath", "QWAIRAH_SOFT.png");
+        boolean openExternal = Boolean.TRUE.equals(call.getBoolean("external", false));
+        try {
+            File f = new File(imagePath);
+            if (!f.exists() && getContext() != null) {
+                File alt = new File(getContext().getFilesDir(), imagePath);
+                if (alt.exists()) f = alt;
+            }
+            String lower = imagePath.toLowerCase();
+            String mime = (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) ? "image/jpeg" :
+                          (lower.endsWith(".webp") ? "image/webp" : "image/png");
+            if (openExternal && f.exists() && getContext() != null && getActivity() != null) {
+                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                    getContext(),
+                    getContext().getPackageName() + ".fileprovider",
+                    f
+                );
+                android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+                intent.setDataAndType(uri, mime);
+                intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                getActivity().startActivity(android.content.Intent.createChooser(intent, "فتح الصورة بواسطة"));
+            }
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("mode", openExternal ? "external" : "internal");
+            ret.put("mime", mime);
+            ret.put("path", imagePath);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("تعذر فتح الصورة: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void handleBackPress(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("action", "back");
+        notifyListeners("qwairahBackPressed", ret);
+        call.resolve(ret);
+    }
+
 }

@@ -133,3 +133,40 @@
 
   global.QwairahBridge = QwairahBridge;
 })(window);
+
+
+async function openPdf(opts) {
+  opts = opts || {};
+  const native = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.QwairahAndroidPlugin) || null;
+  const payload = {
+    filePath: opts.filePath || 'guide.pdf',
+    fileName: opts.fileName || 'document.pdf',
+    external: opts.external !== false
+  };
+  if (native && typeof native.openPdf === 'function') {
+    return await native.openPdf(payload);
+  }
+  if (payload.external && payload.filePath) {
+    window.open(payload.filePath, '_blank', 'noopener');
+    return { ok: true, mode: 'browser', path: payload.filePath };
+  }
+  return { ok: true, mode: 'internal', path: payload.filePath };
+}
+
+async function openImage(opts) {
+  opts = opts || {};
+  const native = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.QwairahAndroidPlugin) || null;
+  const payload = {
+    imagePath: opts.imagePath || 'QWAIRAH_SOFT.png',
+    external: Boolean(opts.external)
+  };
+  if (native && typeof native.openImage === 'function') {
+    return await native.openImage(payload);
+  }
+  return { ok: true, mode: payload.external ? 'external' : 'internal', path: payload.imagePath };
+}
+
+if (window.QwairahBridge && typeof window.QwairahBridge === 'object') {
+  window.QwairahBridge.openPdf = openPdf;
+  window.QwairahBridge.openImage = openImage;
+}
