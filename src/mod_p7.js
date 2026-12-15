@@ -10,14 +10,6 @@ function tafqeet(amount,curNm){
  else if(f)t+=' و'+numWords(f)+' من مائة';
  return [c.only?c.prefix:'',t,c.only?c.suffix:''].filter(Boolean).join(' ').trim()}
 function p7Words(amount,code){return tafqeet(amount,curName(code))}
-/* الإشعارات: إضافة سطر المبلغ كتابةً */
-function noticeText(accId,title,detail){
- let t=noticeText_o(accId,title,detail);const c=p7c();if(!c.notice||!detail)return t;
- const seen=[];let m;const re=/(المبلغ|الصافي|بعنا|واشترينا)[:\s]*([\d,]+(?:\.\d+)?)\s*([A-Za-z]{2,5})/g;
- while((m=re.exec(detail))){const v=parseFloat(m[2].replace(/,/g,'')),cd=m[3].toUpperCase();if(v>0&&(DB.currencies||[]).some?.(x=>x.code===cd)!==false)seen.push((m[1]==='المبلغ'||m[1]==='الصافي'?'كتابةً: ':m[1]+' كتابةً: ')+p7Words(v,cd))}
- if(!seen.length)return t;
- const lines=t.split('\n'),k=lines.findIndex(l=>l.startsWith('الرصيد:'));
- if(k<0)return t+'\n'+seen.join('\n');lines.splice(k,0,...seen);return lines.join('\n')}
 /* معاينة فورية أسفل خانات المبالغ */
 const P7_IDS={vc_amt:'vc_cur',jc_amt:'jc_cur',ex_af:'ex_fc',ex_at:'ex_tc',st_amt:'st_cur',iv_paid:'iv_cur',iv_disc:'iv_cur',iv_fees:'iv_cur',pq_amt:'',pq_total:''};
 document.addEventListener('input',e=>{const el=e.target;if(!el||!el.id||!(el.id in P7_IDS)||!p7c().live)return;p7Hint(el)},true);
@@ -25,37 +17,6 @@ function p7Hint(el){let h=document.getElementById(el.id+'_tfq');
  if(!h){h=document.createElement('div');h.id=el.id+'_tfq';h.className='p7hint';(el.closest('.plus')||el).insertAdjacentElement('afterend',h)}
  const v=parseFloat(String(el.value).replace(/,/g,''));if(!(v>0)){h.textContent='';return}
  const cs=P7_IDS[el.id],cur=(cs&&document.getElementById(cs)&&document.getElementById(cs).value)||baseCur();h.textContent='✍️ '+p7Words(v,cur)}
-/* ===== صفحة الحساب المرتبة ===== */
-const P7_ACC0=PAGES.account;
-function p7Grp(btn){const t=btn.replace(/<[^>]+>/g,'');
- if(/إغلاق|بحث/.test(t))return 'top';
- if(/PDF|JPG|PNG|Excel|طباعة|مشاركة|📤 مشاركة/i.test(t)&&!/واتساب|للعميل/.test(t))return 'out';
- if(/واتساب|إشعار|مصادقة|للعميل|تنبيه/.test(t))return 'talk';return 'mng'}
-PAGES.account=function(p){
- const r=P7_ACC0(p);if(!r||!r.html)return r;const a=getAcc(p.id);if(!a)return r;
- const d=statementDoc(p.id,ACC_F);
- d.sections.forEach(s=>{const old=`<h4 class="sech">${s.title}</h4>`+tbl(s.cols,s.rows,{foot:s.foot});
-  r.html=r.html.split(old).join(`<div class="p7sec"><h4 class="sech">📒 ${s.title} <small class="muted">(${(s.rows||[]).length} حركة)</small></h4>`+tbl(s.cols,s.rows,{foot:s.foot,cls:'p7st'})+`</div>`)});
- /* الأزرار في مجموعات */
- const btns=(r.tools||'').match(/<button[\s\S]*?<\/button>/g)||[];const g={top:[],out:[],talk:[],mng:[]};
- btns.forEach(x=>g[p7Grp(x)].push(x.replace(/class="tb ?[a-z]*"/,'class="btn sm p7ab"')));
- if(!g.talk.some(x=>/كشف PDF/.test(x)))g.talk.unshift(`<button class="btn green sm p7ab" onclick="p7AccWa('${p.id}')">💬 كشف PDF لواتساب</button>`);
- r.tools=btns.filter(x=>p7Grp(x)==='top').join('');
- const blk=(t,l)=>l.length?`<div class="p7grp"><div class="p7gt">${t}</div><div class="p7gb">${l.join('')}</div></div>`:'';
- const head=`<div class="p7head"><div class="p7hn">${esc(a.name)}${a.enName?` <small dir="ltr">| ${esc(a.enName)}</small>`:''}</div>
-  <div class="p7hm"><span>🔢 ${esc(a.code)}</span><span>📁 ${esc(GRP[a.group].name)}</span>${a.phone?`<span dir="ltr">📱 ${esc(a.phone)}</span>`:'<span class="muted">📱 بدون رقم</span>'}${a.address?`<span>📍 ${esc(a.address)}</span>`:''}</div></div>`;
- const actions=`<div class="p7acts">${blk('💬 تواصل وإرسال',g.talk)}${blk('📤 تصدير وطباعة',g.out)}${blk('⚙️ إدارة الحساب',g.mng)}</div>`;
- /* حذف الأزرار القديمة ثم ترتيب: الهوية ← الأرصدة ← الأزرار ← الفلتر ← الكشف */
- r.html=head+r.html.replace('<div class="filters">',actions+'<div class="filters">');
- const bs=Object.entries(balance(p.id).cur).map(([cu,v])=>{const n=r2(v.dr-v.cr);return `<span class="p7b ${n>0?'dr':n<0?'cr':''}"><b>${num(Math.abs(n))}</b> ${cu} <small>${n>0?dLbl():n<0?cLbl():'متزن'}</small></span>`}).join('')||'<span class="muted">لا رصيد</span>';
- r.html+=`<div class="p7bar"><div class="p7bt">الرصيد الحالي — ${esc(a.name)}</div><div class="p7bv">${bs}</div>
-  <div class="p7bb"><button class="btn green sm" onclick="p7AccWa('${p.id}')">💬 واتساب (كشف PDF كامل)</button><button class="btn gold sm" onclick="outDoc(accDoc('${p.id}'),'pdf')">📄 PDF</button></div></div>`;
- return r};
-async function p7AccWa(id){const a=getAcc(id);if(!a)return;
- if(!a.phone){toast('لا يوجد رقم جوال لهذا الحساب','err');return}
- let text=noticeText(id,'كشف حساب','')+'\nالفترة: '+(V('as_from')||'من البداية')+' → '+(V('as_to')||today());
- if(!isNative){let st=p7StmtText(id);if(st.length>1500)st=st.slice(-1500);text+='\n\n'+st}
- try{await waDirect(a.phone,text,()=>accDoc(id),'pdf_text')}catch(e){if(!isCancel(e))toast(e.message,'err')}}
 /* ===== تبويب الإعدادات ===== */
 function p7TabHtml(){const c=p7c(),PR=DB.settings.print;
  const cur=(DB.currencies||[]).map(x=>`<div class="fld"><label>${esc(x.code)} — ${esc(x.name)}: اسم الجزء الأصغر</label><input id="p7_sub_${x.code}" value="${esc((c.subNames||{})[x.code]||'')}" placeholder="مثال: فلس"></div>`).join('');

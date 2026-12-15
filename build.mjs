@@ -9,9 +9,9 @@ if(!ts){console.error('typescript غير متوفر');process.exit(1)}
 const R=p=>path.join(path.dirname(new URL(import.meta.url).pathname),p);
 const rd=p=>fs.readFileSync(R(p),'utf8');
 
-const MODS=['mod_core','mod_users','mod_sqlite','mod_voice','mod_barcode','mod_sync','mod_cloudbak','mod_p3','mod_p3b','mod_p3c','mod_p4','mod_p5','mod_assets','mod_p6','mod_p7','mod_ui'];
+const MODS=['mod_core','mod_users','mod_sqlite','mod_voice','mod_barcode','mod_sync','mod_cloudbak','mod_p3','mod_p3b','mod_p3c','mod_p4','mod_p5','mod_assets','mod_p6','mod_p7','mod_p8','mod_ui'];
 let base=rd('src/base_script.js');
-for(const n of ['saveInvoice','saveVoucher','saveJournal','saveExchange','removeDoc','noticeText']){if(base.split('function '+n+'(').length!==2){console.error('rename fail',n);process.exit(2)}base=base.replace('function '+n+'(','function '+n+'_o(')}
+for(const n of ['saveInvoice','saveVoucher','saveJournal','saveExchange','removeDoc','noticeText','invoiceDoc','voucherDoc','journalDoc','exchangeDoc','docBody']){if(base.split('function '+n+'(').length!==2){console.error('rename fail',n);process.exit(2)}base=base.replace('function '+n+'(','function '+n+'_o(')}
 const mods=MODS.map(m=>rd('src/'+m+'.js'));
 
 function parse(src){return ts.createSourceFile('x.js',src,ts.ScriptTarget.ES2022,true,ts.ScriptKind.JS)}
@@ -61,8 +61,13 @@ patch('dev badge',/\s*<div class="dev-badge">[^\n]*<\/div>\n/,'\n');
 patch('docBody foot',"<div class=\"pfoot\">${esc(P.name)} — ${esc(P.programmer||'المهندس والمبرمج المحاسبي / محمد عبدالله عبدالله علي قويره')} • طُبع","<div class=\"pfoot\">${esc(P.name)} • طُبع");
 patch('docBody barcode+raw','<div class="pmeta">${meta}</div>${secs}','<div class="pmeta">${meta}</div>${docBarcode(d)}${d.raw||\'\'}${secs}');
 patch('print css',"@page{size:A4;margin:10mm}`;",".ph3{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;border-bottom:3px double #0d6e3f;padding-bottom:10px;margin-bottom:10px}.ph3 .ar{text-align:right}.ph3 .en{text-align:left;direction:ltr}.ph3 b{font-size:1.35em;color:#0d6e3f}.ph3 div{font-size:.88em;color:#333}.ph3 .lg{text-align:center}.ph3 .lg img{max-width:150px;object-fit:contain}.bcbox{text-align:left;direction:ltr;margin:4px 0}@page{size:A4;margin:10mm}`;");
-patch('tabs list',"['security','🔐 الأمان'],\n  ['users','👥 إدارة المستخدمين والصلاحيات'],","['users','👥 المستخدمون والصلاحيات'],\n  ['p3','🧩 ميزات متقدمة'],['p4','🧠 خدمات ذكية'],['p5','🎨 التصميم والصوت'],['p7','✍️ التفقيط'],['sync','🔄 المزامنة'],['hdr','🖨️ ترويسة الطباعة'],['look','🎛️ الشكل والأزرار'],['monthly','📅 شهري وترخيص'],");
-patch('tab dispatch'," ],STAB,'setSTab');\n let b='';\n"," ],STAB,'setSTab');\n let b='';{const X=(STAB==='sync')?syncTabHtml()+cloudBakCardHtml():(STAB==='p3')?p3TabHtml():(STAB==='p4')?p4TabHtml():(STAB==='p5')?p5TabHtml():(STAB==='p7')?p7TabHtml():extraTabHtml(STAB);if(X!==null&&X!==undefined)b=X}\n");
+patch('tabs list',"['security','🔐 الأمان'],\n  ['users','👥 إدارة المستخدمين والصلاحيات'],","['users','👥 المستخدمون والصلاحيات'],\n  ['p3','🧩 ميزات متقدمة'],['p4','🧠 خدمات ذكية'],['p5','🎨 التصميم والصوت'],['p7','✍️ التفقيط'],['hub','🗂️ فهرس الإعدادات'],['p8','📨 الإشعارات والواتساب'],['acc8','📚 قواعد المحاسبة'],['chk','🩺 فحص وربط النظام'],['p8s','🧰 عملاء بسيط'],['sync','🔄 المزامنة'],['hdr','🖨️ ترويسة الطباعة'],['look','🎛️ الشكل والأزرار'],['monthly','📅 شهري وترخيص'],");
+patch('tab dispatch'," ],STAB,'setSTab');\n let b='';\n"," ],STAB,'setSTab');\n let b='';{const X=(STAB==='sync')?syncTabHtml()+cloudBakCardHtml():(STAB==='p3')?p3TabHtml():(STAB==='p4')?p4TabHtml():(STAB==='p5')?p5TabHtml():(STAB==='p7')?p7TabHtml():(STAB==='hub')?p8HubHtml():(STAB==='acc8')?p8AccTabHtml():(STAB==='chk')?p8ChkHtml():(STAB==='p8')?p8TabHtml():(STAB==='p8s')?p8sTabHtml():extraTabHtml(STAB);if(X!==null&&X!==undefined)b=X}\n");
+patch('inv notice lines',"saved.lines.map(l=>`${l.name} × ${qty(l.qty)} = ${num(l.qty*l.price)}`).join('\\n')","saved.lines.map(l=>(DB.settings.p8&&DB.settings.p8.itemsNotice===false)?`${l.name} × ${qty(l.qty)} = ${num(l.qty*l.price)}`:`الصنف: ${l.name} | الكمية: ${qty(l.qty)} ${l.unit||''} | السعر: ${num(l.price)} | المبلغ: ${num(l.qty*l.price)} ${saved.cur}`).join('\\n')");
+patch('backup folder btn',"${fld('مجلد الحفظ المحلي',inp('b_fd',B.folder,'dir=\"ltr\"'))}","${fld('مجلد الحفظ المحلي',inp('b_fd',B.folder,'dir=\"ltr\"'))}${p8FolderField()}");
+patch('journal notice',"offerNotice(s.to,`قيد يومي رقم ${s.number}`,`المبلغ: ${num(s.amount)} ${s.cur}\\nالبيان: ${s.desc||''}`,journalDoc(s))","p8JrnNotice(s)");
+patch('exchange notice',"offerNotice(s.acc,`مصارفة رقم ${s.number}`,`بعنا ${num(s.amtFrom)} ${s.fromCur} واشترينا ${num(s.amtTo)} ${s.toCur}`,exchangeDoc(s))","p8ExNotice(s)");
+patch('default tab',"let STAB='personal';","let STAB='hub';");
 for(const k of ['voice','security','users']) patch('disable tab '+k,`if(STAB==='${k}'){`,`if(false&&STAB==='${k}'){`);
 patch('lookup barcode',"normName(it.code).includes(q))","normName(it.code).includes(q)||(it.barcode&&String(it.barcode).includes(inpEl.value.trim())))");
 patch('lookup exact barcode',"const list=DB.items.filter(it=>!q","const bm=inpEl.value.trim().length>=6&&DB.items.find(it=>it.barcode&&String(it.barcode)===inpEl.value.trim());if(bm){selectItemLookup(id,bm.id);return}\n const list=DB.items.filter(it=>!q");
