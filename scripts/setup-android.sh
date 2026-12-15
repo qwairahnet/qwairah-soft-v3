@@ -13,16 +13,46 @@ fi
 for APP_DIR in "${TARGETS[@]}"; do
   echo "Configuring compatibility for: $APP_DIR"
 
-  # معالجة نقص cordova.variables.gradle إذا كان مستدعى في capacitor.build.gradle
-  CORDOVA_GRADLE="$APP_DIR/capacitor-cordova-android-plugins/cordova.variables.gradle"
+  CORDOVA_DIR="$APP_DIR/capacitor-cordova-android-plugins"
+  CORDOVA_GRADLE="$CORDOVA_DIR/cordova.variables.gradle"
+  CORDOVA_BUILD_GRADLE="$CORDOVA_DIR/build.gradle"
   CAP_BUILD_GRADLE="$APP_DIR/app/capacitor.build.gradle"
+
   if [ -f "$CAP_BUILD_GRADLE" ] && grep -q "cordova.variables.gradle" "$CAP_BUILD_GRADLE" && [ ! -f "$CORDOVA_GRADLE" ]; then
-    mkdir -p "$(dirname "$CORDOVA_GRADLE")"
+    mkdir -p "$CORDOVA_DIR"
     cat << 'CORDOVA_EOF' > "$CORDOVA_GRADLE"
 ext {
     cdvMinSdkVersion = 22
 }
 CORDOVA_EOF
+  fi
+
+  if [ -d "$CORDOVA_DIR" ] || ([ -f "$CAP_BUILD_GRADLE" ] && grep -q "capacitor-cordova-android-plugins" "$CAP_BUILD_GRADLE"); then
+    mkdir -p "$CORDOVA_DIR"
+    if [ ! -f "$CORDOVA_BUILD_GRADLE" ] || ! grep -q "com.android.library" "$CORDOVA_BUILD_GRADLE"; then
+      cat << 'LIB_EOF' > "$CORDOVA_BUILD_GRADLE"
+apply plugin: 'com.android.library'
+
+android {
+    namespace "capacitor.cordova.android.plugins"
+    compileSdk rootProject.ext.has("compileSdkVersion") ? rootProject.ext.compileSdkVersion : 34
+
+    defaultConfig {
+        minSdkVersion rootProject.ext.has("minSdkVersion") ? rootProject.ext.minSdkVersion : 22
+        targetSdkVersion rootProject.ext.has("targetSdkVersion") ? rootProject.ext.targetSdkVersion : 34
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+if (file('cordova.variables.gradle').exists()) {
+    apply from: 'cordova.variables.gradle'
+}
+LIB_EOF
+    fi
   fi
 
   if [ -f "$APP_DIR/variables.gradle" ]; then
