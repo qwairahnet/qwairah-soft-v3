@@ -1,7 +1,11 @@
 {
-  "appId": "com.qwairah.soft",
-  "appName": "قويره سوفت",
-  "webDir": "www",
-  "server": { "androidScheme": "https" },
-  "android": { "allowMixedContent": false }
+  "appId": "com.qwairah.generator",
+  "appName": "مولد قويره سوفت",
+  "webDir": "apps/generator/www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
 }

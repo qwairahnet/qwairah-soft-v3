@@ -1,1 +1,6 @@
 node_modules/
+android-soft/app/build/
+android-generator/app/build/
+apks/
+*.apk
+*.aab
