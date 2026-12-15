@@ -1,85 +1,114 @@
-name: Build Qwairah Soft & Generator APKs
+name: Build Qwairah Soft & Generator (APK + Play AAB)
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
+  push:
+    branches: [ main ]
 
 jobs:
-  build-apks:
+  build-android:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: '22'
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
-          distribution: "temurin"
-          java-version: "17"
+          distribution: 'temurin'
+          java-version: '17'
 
-      - name: Build web and sync assets
+      - name: Install Android SDK 35 & Build-Tools if missing
         run: |
-          npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+          SDKMANAGER=""
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          elif [ -x "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" ]; then
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager"
+          fi
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" >/dev/null || true
+          fi
+
+      - name: Install npm dependencies and build web
+        run: |
+          npm ci || npm install
           npm run build
           mkdir -p apps/soft/www apps/generator/www android-soft/app/src/main/assets/public android-generator/app/src/main/assets/public
-          [ -f www/index.html ] && cp -f www/index.html apps/soft/www/index.html || true
-          if [ -f tools/activation_generator.html ]; then
-            cp -f tools/activation_generator.html apps/generator/www/index.html
-          elif [ -f QwairahSoft_actvation_panel.html ]; then
-            cp -f QwairahSoft_actvation_panel.html apps/generator/www/index.html
+          cp www/index.html apps/soft/www/index.html
+          cp tools/activation_generator.html apps/generator/www/index.html
+          cp apps/soft/www/index.html android-soft/app/src/main/assets/public/index.html
+          cp apps/generator/www/index.html android-generator/app/src/main/assets/public/index.html
+
+      - name: Prepare Release Keystore (from Secrets or temporary fallback)
+        id: keystore
+        run: |
+          mkdir -p release-keys
+          if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ] && [ -n "${{ secrets.RELEASE_KEY_ALIAS }}" ] && [ -n "${{ secrets.RELEASE_STORE_PASSWORD }}" ] && [ -n "${{ secrets.RELEASE_KEY_PASSWORD }}" ]; then
+            echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > release-keys/qwairah-release.jks
+            echo "KS_PATH=$(pwd)/release-keys/qwairah-release.jks" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=${{ secrets.RELEASE_KEY_ALIAS }}" >> "$GITHUB_ENV"
+            echo "KS_STORE_PASS=${{ secrets.RELEASE_STORE_PASSWORD }}" >> "$GITHUB_ENV"
+            echo "KS_KEY_PASS=${{ secrets.RELEASE_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+            echo "SIGNED_RELEASE=true" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v -keystore release-keys/temp-release.jks \
+              -alias qwairah -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass qwairah123 -keypass qwairah123 \
+              -dname "CN=Qwairah Soft, OU=IT, O=Qwairah, L=Aden, S=Aden, C=YE"
+            echo "KS_PATH=$(pwd)/release-keys/temp-release.jks" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=qwairah" >> "$GITHUB_ENV"
+            echo "KS_STORE_PASS=qwairah123" >> "$GITHUB_ENV"
+            echo "KS_KEY_PASS=qwairah123" >> "$GITHUB_ENV"
+            echo "SIGNED_RELEASE=false" >> "$GITHUB_ENV"
           fi
-          for f in QWAIRAH_SOFT.png Generator_Qwairah_soft.png logo.webp QwairahSoft_turorail.mp4; do
-            [ -f "www/$f" ] && cp -f "www/$f" "apps/soft/www/$f" || true
-            [ -f "$f" ] && cp -f "$f" "apps/soft/www/$f" || true
-            [ -f "$f" ] && cp -f "$f" "apps/generator/www/$f" || true
-          done
-          cp -rf apps/soft/www/* android-soft/app/src/main/assets/public/ 2>/dev/null || true
-          cp -rf apps/generator/www/* android-generator/app/src/main/assets/public/ 2>/dev/null || true
 
-      - name: Render full-bleed glossy emerald & gold launcher icons
+      - name: Build Android Soft & Generator (Debug APK + Release AAB + Release APK)
         run: |
-          python3 -m pip install --no-cache-dir --break-system-packages Pillow 2>/dev/null || pip install --no-cache-dir Pillow 2>/dev/null || true
-          python3 gen_glossy_icons.py
+          mkdir -p dist-outputs
 
-      - name: Provision Capacitor Cordova plugin gradle files
-        env:
-          VAR_B64: ZXh0IHsKICAgIG1pblNka1ZlcnNpb24gPSByb290UHJvamVjdC5oYXNQcm9wZXJ0eSgibWluU2RrVmVyc2lvbiIpID8gcm9vdFByb2plY3QuZXh0Lm1pblNka1ZlcnNpb24gOiAyMwogICAgY29tcGlsZVNka1ZlcnNpb24gPSByb290UHJvamVjdC5oYXNQcm9wZXJ0eSgiY29tcGlsZVNka1ZlcnNpb24iKSA/IHJvb3RQcm9qZWN0LmV4dC5jb21waWxlU2RrVmVyc2lvbiA6IDM0CiAgICB0YXJnZXRTZGtWZXJzaW9uID0gcm9vdFByb2plY3QuaGFzUHJvcGVydHkoInRhcmdldFNka1ZlcnNpb24iKSA/IHJvb3RQcm9qZWN0LmV4dC50YXJnZXRTZGtWZXJzaW9uIDogMzQKICAgIGFuZHJvaWR4QWN0aXZpdHlWZXJzaW9uID0gcm9vdFByb2plY3QuaGFzUHJvcGVydHkoImFuZHJvaWR4QWN0aXZpdHlWZXJzaW9uIikgPyByb290UHJvamVjdC5leHQuYW5kcm9pZHhBY3Rpdml0eVZlcnNpb24gOiAiMS44LjAiCiAgICBhbmRyb2lkeEFwcENvbXBhdFZlcnNpb24gPSByb290UHJvamVjdC5oYXNQcm9wZXJ0eSgiYW5kcm9pZHhBcHBDb21wYXRWZXJzaW9uIikgPyByb290UHJvamVjdC5leHQuYW5kcm9pZHhBcHBDb21wYXRWZXJzaW9uIDogIjEuNi4xIgogICAgYW5kcm9pZHhDb3JlS3R4VmVyc2lvbiA9IHJvb3RQcm9qZWN0Lmhhc1Byb3BlcnR5KCJhbmRyb2lkeENvcmVLdHhWZXJzaW9uIikgPyByb290UHJvamVjdC5leHQuYW5kcm9pZHhDb3JlS3R4VmVyc2lvbiA6ICIxLjEyLjAiCiAgICBhbmRyb2lkeEZyYWdtZW50VmVyc2lvbiA9IHJvb3RQcm9qZWN0Lmhhc1Byb3BlcnR5KCJhbmRyb2lkeEZyYWdtZW50VmVyc2lvbiIpID8gcm9vdFByb2plY3QuZXh0LmFuZHJvaWR4RnJhZ21lbnRWZXJzaW9uIDogIjEuNi4yIgogICAgYW5kcm9pZHhXZWJraXRWZXJzaW9uID0gcm9vdFByb2plY3QuaGFzUHJvcGVydHkoImFuZHJvaWR4V2Via2l0VmVyc2lvbiIpID8gcm9vdFByb2plY3QuZXh0LmFuZHJvaWR4V2Via2l0VmVyc2lvbiA6ICIxLjkuMCIKICAgIGp1bml0VmVyc2lvbiA9IHJvb3RQcm9qZWN0Lmhhc1Byb3BlcnR5KCJqdW5pdFZlcnNpb24iKSA/IHJvb3RQcm9qZWN0LmV4dC5qdW5pdFZlcnNpb24gOiAiNC4xMy4yIgogICAgYW5kcm9pZHhKdW5pdFZlcnNpb24gPSByb290UHJvamVjdC5oYXNQcm9wZXJ0eSgiYW5kcm9pZHhKdW5pdFZlcnNpb24iKSA/IHJvb3RQcm9qZWN0LmV4dC5hbmRyb2lkeEp1bml0VmVyc2lvbiA6ICIxLjEuNSIKICAgIGFuZHJvaWR4RXNwcmVzc29Db3JlVmVyc2lvbiA9IHJvb3RQcm9qZWN0Lmhhc1Byb3BlcnR5KCJhbmRyb2lkeEVzcHJlc3NvQ29yZVZlcnNpb24iKSA/IHJvb3RQcm9qZWN0LmV4dC5hbmRyb2lkeEVzcHJlc3NvQ29yZVZlcnNpb24gOiAiMy41LjEiCiAgICBjb3Jkb3ZhQW5kcm9pZFZlcnNpb24gPSByb290UHJvamVjdC5oYXNQcm9wZXJ0eSgiY29yZG92YUFuZHJvaWRWZXJzaW9uIikgPyByb290UHJvamVjdC5leHQuY29yZG92YUFuZHJvaWRWZXJzaW9uIDogIjEyLjAuMSIKfQ==
-          PLUG_B64: YXBwbHkgcGx1Z2luOiAnY29tLmFuZHJvaWQubGlicmFyeScKCmFuZHJvaWQgewogICAgbmFtZXNwYWNlICJjYXBhY2l0b3IuY29yZG92YS5hbmRyb2lkLnBsdWdpbnMiCiAgICBjb21waWxlU2RrIHJvb3RQcm9qZWN0Lmhhc1Byb3BlcnR5KCJjb21waWxlU2RrVmVyc2lvbiIpID8gcm9vdFByb2plY3QuZXh0LmNvbXBpbGVTZGtWZXJzaW9uIDogMzQKICAgIGRlZmF1bHRDb25maWcgewogICAgICAgIG1pblNkayByb290UHJvamVjdC5oYXNQcm9wZXJ0eSgibWluU2RrVmVyc2lvbiIpID8gcm9vdFByb2plY3QuZXh0Lm1pblNka1ZlcnNpb24gOiAyMwogICAgICAgIHRhcmdldFNkayByb290UHJvamVjdC5oYXNQcm9wZXJ0eSgidGFyZ2V0U2RrVmVyc2lvbiIpID8gcm9vdFByb2plY3QuZXh0LnRhcmdldFNka1ZlcnNpb24gOiAzNAogICAgfQogICAgY29tcGlsZU9wdGlvbnMgewogICAgICAgIHNvdXJjZUNvbXBhdGliaWxpdHkgSmF2YVZlcnNpb24uVkVSU0lPTl8xNwogICAgICAgIHRhcmdldENvbXBhdGliaWxpdHkgSmF2YVZlcnNpb24uVkVSU0lPTl8xNwogICAgfQp9CgpkZXBlbmRlbmNpZXMgewogICAgaW1wbGVtZW50YXRpb24gZmlsZVRyZWUoZGlyOiAnc3JjL21haW4vbGlicycsIGluY2x1ZGU6IFsnKi5qYXInXSkKICAgIGltcGxlbWVudGF0aW9uICJhbmRyb2lkeC5hcHBjb21wYXQ6YXBwY29tcGF0OiRhbmRyb2lkeEFwcENvbXBhdFZlcnNpb24iCn0KCmlmIChmaWxlKCdjb3Jkb3ZhLnZhcmlhYmxlcy5ncmFkbGUnKS5leGlzdHMoKSkgewogICAgYXBwbHkgZnJvbTogJ2NvcmRvdmEudmFyaWFibGVzLmdyYWRsZScKfQ==
-        run: |
-          for proj in android-soft android-generator; do
-            d="$proj/capacitor-cordova-android-plugins"
-            mkdir -p "$d/src/main/libs"
-            printf '%s' "$VAR_B64" | base64 -d > "$d/cordova.variables.gradle"
-            printf '%s' "$PLUG_B64" | base64 -d > "$d/build.gradle"
-          done
-
-      - name: Build Qwairah Soft APK
-        run: |
+          # بناء android-soft
           cd android-soft
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug
+          ./gradlew bundleRelease -Pandroid.injected.signing.store.file="$KS_PATH" \
+            -Pandroid.injected.signing.store.password="$KS_STORE_PASS" \
+            -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KS_KEY_PASS" || ./gradlew bundleRelease
+          ./gradlew assembleRelease -Pandroid.injected.signing.store.file="$KS_PATH" \
+            -Pandroid.injected.signing.store.password="$KS_STORE_PASS" \
+            -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KS_KEY_PASS" || ./gradlew assembleRelease
+          cd ..
 
-      - name: Build Qwairah Generator APK
-        run: |
+          cp android-soft/app/build/outputs/apk/debug/app-debug.apk dist-outputs/QwairahSoft-debug.apk || true
+          find android-soft/app/build/outputs/bundle -name "*.aab" -exec cp {} dist-outputs/QwairahSoft-release.aab \; || true
+          find android-soft/app/build/outputs/apk/release -name "*.apk" -exec cp {} dist-outputs/QwairahSoft-release.apk \; || true
+
+          # بناء android-generator
           cd android-generator
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug
+          ./gradlew bundleRelease -Pandroid.injected.signing.store.file="$KS_PATH" \
+            -Pandroid.injected.signing.store.password="$KS_STORE_PASS" \
+            -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KS_KEY_PASS" || ./gradlew bundleRelease
+          cd ..
 
-      - name: Collect APKs
-        run: |
-          mkdir -p apks
-          cp android-soft/app/build/outputs/apk/debug/app-debug.apk apks/QwairahSoft-debug.apk
-          cp android-generator/app/build/outputs/apk/debug/app-debug.apk apks/QwairahGenerator-debug.apk
+          cp android-generator/app/build/outputs/apk/debug/app-debug.apk dist-outputs/QwairahGenerator-debug.apk || true
+          find android-generator/app/build/outputs/bundle -name "*.aab" -exec cp {} dist-outputs/QwairahGenerator-release.aab \; || true
 
-      - name: Upload APKs Artifact
+      - name: Upload Build Artifacts (APKs + Play Store AABs)
         uses: actions/upload-artifact@v4
         with:
-          name: qwairah-apks
-          path: apks/*.apk
+          name: qwairah-play-and-apk-outputs
+          path: dist-outputs/*
