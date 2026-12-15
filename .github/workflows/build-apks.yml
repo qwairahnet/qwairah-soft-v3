@@ -28,3 +28,24 @@ jobs:
         run: |
           npm ci --no-audit --no-fund || npm install --no-audit --no-fund
           npm run build
+
+      - name: Sync media assets and cordova variables
+        run: |
+          mkdir -p apps/soft/www apps/generator/www android-soft/app/src/main/assets/public android-generator/app/src/main/assets/public
+          [ -f www/index.html ] && cp -f www/index.html apps/soft/www/index.html || true
+          if [ -f tools/activation_generator.html ]; then
+            cp -f tools/activation_generator.html apps/generator/www/index.html
+          elif [ -f QwairahSoft_actvation_panel.html ]; then
+            cp -f QwairahSoft_actvation_panel.html apps/generator/www/index.html
+          fi
+          for f in QWAIRAH_SOFT.png Generator_Qwairah_soft.png logo.webp QwairahSoft_turorail.mp4; do
+            [ -f "www/$f" ] && cp -f "www/$f" "apps/soft/www/$f" || true
+            [ -f "$f" ] && cp -f "$f" "apps/soft/www/$f" || true
+            [ -f "$f" ] && cp -f "$f" "apps/generator/www/$f" || true
+          done
+          cp -rf apps/soft/www/* android-soft/app/src/main/assets/public/ 2>/dev/null || true
+          cp -rf apps/generator/www/* android-generator/app/src/main/assets/public/ 2>/dev/null || true
+          for d in android-soft/capacitor-cordova-android-plugins android-generator/capacitor-cordova-android-plugins; do
+            mkdir -p "$d"
+            printf 'ext {\n    minSdkVersion = 23\n    compileSdkVersion = 34\n    targetSdkVersion = 34\n    cordovaAndroidVersion = "12.0.1"\n}\n' > "$d/cordova.variables.gradle"
+          done
