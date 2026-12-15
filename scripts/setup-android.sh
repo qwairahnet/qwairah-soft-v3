@@ -86,7 +86,85 @@ if [ -d "$ROOT_DIR/android-soft" ] && [ -d "$ANDROID_APP" ]; then
   cp -a "$ROOT_DIR/android-soft/." "$ANDROID_APP/"
 fi
 
-# 3. نسخ الأصول والوسائط إلى مجلدات Android assets و res/raw
+# 3. تسجيل QwairahAndroidPlugin تلقائياً في MainActivity.java
+register_plugin_in_main_activity() {
+  local java_root="$ANDROID_MAIN/java"
+  [ -d "$java_root" ] || return 0
+
+  local main_java=""
+  main_java="$(find "$java_root" -name "MainActivity.java" -print -quit 2>/dev/null || true)"
+
+  if [ -z "$main_java" ]; then
+    local pkg_dir="$java_root/com/qwairahsoft/app"
+    mkdir -p "$pkg_dir"
+    main_java="$pkg_dir/MainActivity.java"
+    cat << 'JAVA_EOF' > "$main_java"
+package com.qwairahsoft.app;
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(QwairahAndroidPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
+JAVA_EOF
+    echo "Created MainActivity.java and registered QwairahAndroidPlugin."
+    return 0
+  fi
+
+  # استخراج حزمة MainActivity.java إن لم تكن com.qwairahsoft.app
+  local main_pkg
+  main_pkg="$(sed -n 's/^package \+\([a-zA-Z0-9_.]\+\);.*/\1/p' "$main_java" | head -n 1)"
+  if [ -n "$main_pkg" ] && [ "$main_pkg" != "com.qwairahsoft.app" ]; then
+    local plugin_src="$java_root/com/qwairahsoft/app/QwairahAndroidPlugin.java"
+    local target_plugin="$java_root/$(echo "$main_pkg" | tr '.' '/')/QwairahAndroidPlugin.java"
+    if [ -f "$plugin_src" ] && [ ! -f "$target_plugin" ]; then
+      mkdir -p "$(dirname "$target_plugin")"
+      sed "s/^package com\.qwairahsoft\.app;/package $main_pkg;/" "$plugin_src" > "$target_plugin"
+      echo "Copied QwairahAndroidPlugin to package $main_pkg"
+    fi
+  fi
+
+  if grep -q "QwairahAndroidPlugin" "$main_java"; then
+    echo "QwairahAndroidPlugin is already registered in $main_java"
+    return 0
+  fi
+
+  node -e '
+const fs = require("fs");
+const file = process.argv[1];
+let src = fs.readFileSync(file, "utf8");
+
+if (!/import\s+com\.getcapacitor\.BridgeActivity\s*;/.test(src)) {
+  src = src.replace(/^(package\s+[^;]+;\s*)/m, "$1\nimport com.getcapacitor.BridgeActivity;\n");
+}
+
+if (/super\.onCreate\s*\(\s*savedInstanceState\s*\)\s*;/.test(src)) {
+  src = src.replace(
+    /super\.onCreate\s*\(\s*savedInstanceState\s*\)\s*;/,
+    "registerPlugin(QwairahAndroidPlugin.class);\n        super.onCreate(savedInstanceState);"
+  );
+} else if (/onCreate\s*\(\s*Bundle\s+savedInstanceState\s*\)\s*\{/.test(src)) {
+  src = src.replace(
+    /(onCreate\s*\(\s*Bundle\s+savedInstanceState\s*\)\s*\{)/,
+    "$1\n        registerPlugin(QwairahAndroidPlugin.class);"
+  );
+}
+
+fs.writeFileSync(file, src, "utf8");
+' "$main_java"
+  echo "Registered QwairahAndroidPlugin in $main_java"
+}
+
+if [ -d "$ANDROID_MAIN" ]; then
+  register_plugin_in_main_activity
+fi
+
+# 4. نسخ الأصول والوسائط إلى مجلدات Android assets و res/raw
 if [ -d "$ANDROID_MAIN" ]; then
   mkdir -p "$ANDROID_ASSETS_PUBLIC" "$ANDROID_RES_RAW"
   cp -a "$WWW_DIR/." "$ANDROID_ASSETS_PUBLIC/"
@@ -106,7 +184,7 @@ if [ -d "$ANDROID_MAIN" ]; then
   done
 fi
 
-# 4. توليد أيقونات التطبيق من الشعار
+# 5. توليد أيقونات التطبيق من الشعار
 ICON_SOURCE=""
 if [ -f "$ROOT_DIR/QWAIRAH_SOFT.png" ]; then
   ICON_SOURCE="$ROOT_DIR/QWAIRAH_SOFT.png"
@@ -149,7 +227,7 @@ if [ -n "$ICON_SOURCE" ] && [ -d "$ANDROID_RES_MIPMAP" ]; then
   fi
 fi
 
-# 5. ضبط صلاحيات الملفات والسكربتات
+# 6. ضبط صلاحيات الملفات والسكربتات
 chmod +x "$ROOT_DIR/scripts/"*.sh "$ROOT_DIR/"*.sh 2>/dev/null || true
 if [ -f "$ROOT_DIR/android/gradlew" ]; then
   chmod +x "$ROOT_DIR/android/gradlew"
