@@ -41,8 +41,8 @@ jobs:
           mkdir -p apps/soft/www apps/generator/www
           cp www/index.html apps/soft/www/index.html
           cp tools/activation_generator.html apps/generator/www/index.html
-          cp apps/soft/www/index.html android-soft/app/src/main/assets/public/index.html
-          cp apps/generator/www/index.html android-generator/app/src/main/assets/public/index.html
+          mkdir -p android-soft/app/src/main/assets/public && cp -rf apps/soft/www/* android-soft/app/src/main/assets/public/
+          mkdir -p android-generator/app/src/main/assets/public && cp -rf apps/generator/www/* android-generator/app/src/main/assets/public/
 
       - name: Build Qwairah Soft APK
         run: |
