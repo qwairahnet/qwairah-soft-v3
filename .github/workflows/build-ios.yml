@@ -47,4 +47,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: qwairah-soft-ios-archive
-          path: ${{ runner.temp }}/QwairahSoft.xcarchive
+          path: "${{ runner.temp }}/QwairahSoft.xcarchive"
