@@ -43,6 +43,58 @@ jobs:
           cp -rf apps/soft/www/* android-soft/app/src/main/assets/public/ 2>/dev/null || true
           cp -rf apps/generator/www/* android-generator/app/src/main/assets/public/ 2>/dev/null || true
 
+      - name: Generate Android launcher icons from repo images
+        run: |
+          python3 - << 'PY'
+          import os, shutil
+          from PIL import Image
+
+          def find_icon(candidates):
+              for c in candidates:
+                  if os.path.isfile(c):
+                      return c
+              return None
+
+          soft_src = find_icon([
+              "QWAIRAH_SOFT.png", "www/QWAIRAH_SOFT.png", "apps/soft/www/QWAIRAH_SOFT.png",
+              "logo.webp", "www/logo.webp", "apps/soft/www/logo.webp"
+          ])
+          gen_src = find_icon([
+              "Generator_Qwairah_soft.png", "www/Generator_Qwairah_soft.png", "apps/generator/www/Generator_Qwairah_soft.png",
+              "logo.webp", "www/logo.webp", "QWAIRAH_SOFT.png"
+          ])
+
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+
+          for proj, src in [("android-soft", soft_src), ("android-generator", gen_src)]:
+              res_root = os.path.join(proj, "app", "src", "main", "res")
+              if not os.path.isdir(res_root) or not src:
+                  continue
+              im = Image.open(src).convert("RGBA")
+              w, h = im.size
+              side = min(w, h)
+              sq = im.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
+              for folder, px in sizes.items():
+                  d = os.path.join(res_root, folder)
+                  os.makedirs(d, exist_ok=True)
+                  resized = sq.resize((px, px), Image.Resampling.LANCZOS)
+                  for fn in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
+                      resized.save(os.path.join(d, fn), format="PNG")
+              for root, _, files in os.walk(res_root):
+                  for fn in files:
+                      if fn in ("ic_launcher.webp", "ic_launcher_round.webp", "ic_launcher_foreground.webp"):
+                          try:
+                              os.remove(os.path.join(root, fn))
+                          except OSError:
+                              pass
+          PY
+
       - name: Provision Capacitor Cordova plugin gradle files
         env:
           VAR_B64: ZXh0IHsKICAgIG1pblNka1ZlcnNpb24gPSByb290UHJvamVjdC5oYXNQcm9wZXJ0eSgibWluU2RrVmVyc2lvbiIpID8gcm9vdFByb2plY3QuZXh0Lm1pblNka1ZlcnNpb24gOiAyMwogICAgY29tcGlsZVNka1ZlcnNpb24gPSByb290UHJvamVjdC5oYXNQcm9wZXJ0eSgiY29tcGlsZVNka1ZlcnNpb24iKSA/IHJvb3RQcm9qZWN0LmV4dC5jb21waWxlU2RrVmVyc2lvbiA6IDM0CiAgICB0YXJnZXRTZGtWZXJzaW9uID0gcm9vdFByb2plY3QuaGFzUHJvcGVydHkoInRhcmdldFNka1ZlcnNpb24iKSA/IHJvb3RQcm9qZWN0LmV4dC50YXJnZXRTZGtWZXJzaW9uIDogMzQKICAgIGFuZHJvaWR4QWN0aXZpdHlWZXJzaW9uID0gcm9vdFByb2plY3QuaGFzUHJvcGVydHkoImFuZHJvaWR4QWN0aXZpdHlWZXJzaW9uIikgPyByb290UHJvamVjdC5leHQuYW5kcm9pZHhBY3Rpdml0eVZlcnNpb24gOiAiMS44LjAiCiAgICBhbmRyb2lkeEFwcENvbXBhdFZlcnNpb24gPSByb290UHJvamVjdC5oYXNQcm9wZXJ0eSgiYW5kcm9pZHhBcHBDb21wYXRWZXJzaW9uIikgPyByb290UHJvamVjdC5leHQuYW5kcm9pZHhBcHBDb21wYXRWZXJzaW9uIDogIjEuNi4xIgogICAgYW5kcm9pZHhDb3JlS3R4VmVyc2lvbiA9IHJvb3RQcm9qZWN0Lmhhc1Byb3BlcnR5KCJhbmRyb2lkeENvcmVLdHhWZXJzaW9uIikgPyByb290UHJvamVjdC5leHQuYW5kcm9pZHhDb3JlS3R4VmVyc2lvbiA6ICIxLjEyLjAiCiAgICBhbmRyb2lkeEZyYWdtZW50VmVyc2lvbiA9IHJvb3RQcm9qZWN0Lmhhc1Byb3BlcnR5KCJhbmRyb2lkeEZyYWdtZW50VmVyc2lvbiIpID8gcm9vdFByb2plY3QuZXh0LmFuZHJvaWR4RnJhZ21lbnRWZXJzaW9uIDogIjEuNi4yIgogICAgYW5kcm9pZHhXZWJraXRWZXJzaW9uID0gcm9vdFByb2plY3QuaGFzUHJvcGVydHkoImFuZHJvaWR4V2Via2l0VmVyc2lvbiIpID8gcm9vdFByb2plY3QuZXh0LmFuZHJvaWR4V2Via2l0VmVyc2lvbiA6ICIxLjkuMCIKICAgIGp1bml0VmVyc2lvbiA9IHJvb3RQcm9qZWN0Lmhhc1Byb3BlcnR5KCJqdW5pdFZlcnNpb24iKSA/IHJvb3RQcm9qZWN0LmV4dC5qdW5pdFZlcnNpb24gOiAiNC4xMy4yIgogICAgYW5kcm9pZHhKdW5pdFZlcnNpb24gPSByb290UHJvamVjdC5oYXNQcm9wZXJ0eSgiYW5kcm9pZHhKdW5pdFZlcnNpb24iKSA/IHJvb3RQcm9qZWN0LmV4dC5hbmRyb2lkeEp1bml0VmVyc2lvbiA6ICIxLjEuNSIKICAgIGFuZHJvaWR4RXNwcmVzc29Db3JlVmVyc2lvbiA9IHJvb3RQcm9qZWN0Lmhhc1Byb3BlcnR5KCJhbmRyb2lkeEVzcHJlc3NvQ29yZVZlcnNpb24iKSA/IHJvb3RQcm9qZWN0LmV4dC5hbmRyb2lkeEVzcHJlc3NvQ29yZVZlcnNpb24gOiAiMy41LjEiCiAgICBjb3Jkb3ZhQW5kcm9pZFZlcnNpb24gPSByb290UHJvamVjdC5oYXNQcm9wZXJ0eSgiY29yZG92YUFuZHJvaWRWZXJzaW9uIikgPyByb290UHJvamVjdC5leHQuY29yZG92YUFuZHJvaWRWZXJzaW9uIDogIjEyLjAuMSIKfQ==
