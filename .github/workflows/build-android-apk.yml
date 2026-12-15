@@ -13,18 +13,25 @@ jobs:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository with full history and LFS media
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: true
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
 
-      - uses: actions/setup-java@v4
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configure Android SDK 35 & Build-Tools
+      - name: Configure Android SDK 35 & Build-Tools 35.0.0
         run: |
           SDKMANAGER=""
           if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
@@ -37,32 +44,35 @@ jobs:
             yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" >/dev/null || true
           fi
 
-      - name: Install dependencies
+      - name: Install Node dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Build web bundle (www/index.html)
+      - name: Build web bundle with all pages, images, video, and repo files
         run: npm run build
 
-      - name: Add Android platform
+      - name: Add Android platform if missing
         run: |
           if [ ! -d android ]; then npx cap add android; fi
 
-      - name: Apply native overrides (plugin, permissions, icons)
+      - name: Install ImageMagick and apply Android overrides, permissions & media assets
         run: |
           if command -v apt-get >/dev/null 2>&1; then
             sudo apt-get update -y && sudo apt-get install -y imagemagick || true
           fi
+          chmod +x scripts/setup-android.sh
           bash scripts/setup-android.sh
 
-      - name: Sync Capacitor
+      - name: Sync Capacitor Android project
         run: npx cap sync android
 
-      - name: Build debug APK
+      - name: Build Android Debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Upload APK
+      - name: Upload APK and build logs artifact
         uses: actions/upload-artifact@v4
         with:
           name: qwairah-soft-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

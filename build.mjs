@@ -112,3 +112,32 @@ console.log('OK www/index.html',(html.length/1024).toFixed(0)+'KB');
 /* لوحة التفعيل: تُولَّد من القالب مع الشعار */
 {const tp=R('tools/activation_generator.tpl.html'),out=R('tools/activation_generator.html');
  if(fs.existsSync(tp)){let t=fs.readFileSync(tp,'utf8');t=t.split('__LOGO__').join('data:image/webp;base64,'+logo);try{fs.chmodSync(out,0o644)}catch(e){}fs.writeFileSync(out,t);console.log('OK tools/activation_generator.html')}}
+
+
+/* ===== نسخ الصور والفيديو وملفات المستودع إلى www ===== */
+const MEDIA_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".mp4", ".webm", ".mp3", ".wav", ".ogg", ".json"]);
+const SKIP_DIRS = new Set([".git", "node_modules", "android", "www", "src"]);
+
+function copyRepoAssets(dir, outBase = "") {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP_DIRS.has(entry.name)) continue;
+    const fullPath = path.join(dir, entry.name);
+    const relPath = outBase ? path.join(outBase, entry.name) : entry.name;
+    if (entry.isDirectory()) {
+      copyRepoAssets(fullPath, relPath);
+    } else {
+      const ext = path.extname(entry.name).toLowerCase();
+      if (MEDIA_EXTS.has(ext) || entry.name.startsWith("QwairahSoft_")) {
+        const destPath = path.join(R("www"), relPath);
+        fs.mkdirSync(path.dirname(destPath), { recursive: true });
+        fs.copyFileSync(fullPath, destPath);
+      }
+    }
+  }
+}
+
+copyRepoAssets(R("."));
+if (fs.existsSync(R("www/index.html"))) {
+  fs.copyFileSync(R("www/index.html"), R("www/QwairahSoft_index.html"));
+}
