@@ -42,13 +42,21 @@ fi
 sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">قويره سوفت</string>#; s#<string name="title_activity_main">[^<]*</string>#<string name="title_activity_main">قويره سوفت</string>#' "$A/app/src/main/res/values/strings.xml" || true
 echo "تم تجهيز مشروع أندرويد."
 
-# Widen Android compatibility (minSdk 22 + armeabi-v7a & arm64-v8a ABIs)
-if [ -f "$A/variables.gradle" ]; then
-  sed -i -E "s/(minSdkVersion[[:space:]]*=[[:space:]]*)[0-9]+/\122/" "$A/variables.gradle"
+# Widen Android compatibility (minSdk 22 + armeabi-v7a & arm64-v8a ABIs) for both apps
+TARGETS=()
+[ -d "android-soft" ] && TARGETS+=("android-soft")
+[ -d "android-generator" ] && TARGETS+=("android-generator")
+if [ ${#TARGETS[@]} -eq 0 ] && [ -n "${A:-}" ] && [ -d "$A" ]; then
+  TARGETS+=("$A")
 fi
 
-if [ -f "$A/app/build.gradle" ]; then
-  python3 - "$A/app/build.gradle" <<'GRADLE_PY'
+for APP_DIR in "${TARGETS[@]}"; do
+  if [ -f "$APP_DIR/variables.gradle" ]; then
+    sed -i -E "s/(minSdkVersion[[:space:]]*=[[:space:]]*)[0-9]+/\122/" "$APP_DIR/variables.gradle"
+  fi
+
+  if [ -f "$APP_DIR/app/build.gradle" ]; then
+    python3 - "$APP_DIR/app/build.gradle" <<'GRADLE_PY'
 import sys, re
 gp = sys.argv[1]
 g = open(gp, encoding="utf-8").read()
@@ -63,4 +71,5 @@ if "abiFilters" not in g:
     )
 open(gp, "w", encoding="utf-8").write(g)
 GRADLE_PY
-fi
+  fi
+done
