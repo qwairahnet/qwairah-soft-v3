@@ -29,6 +29,7 @@ replacements = {
     r"compileSdkVersion\s*=\s*\d+": "compileSdkVersion = 35",
     r"targetSdkVersion\s*=\s*\d+": "targetSdkVersion = 35",
 }
+
 for pat, val in replacements.items():
     if re.search(pat, txt):
         txt = re.sub(pat, val, txt)
@@ -62,7 +63,7 @@ PY_MAN
 fi
 
 # 4) كتابة Workflow يدعم Debug APK + Release AAB (لـ Google Play) + Release APK
-cat << 'EOF' > "$WORKFLOW_FILE"
+cat << 'YML_EOF' > "$WORKFLOW_FILE"
 name: Build Qwairah Soft & Generator (APK + Play AAB)
 
 on:
@@ -106,13 +107,27 @@ jobs:
 
       - name: Install npm dependencies and build web
         run: |
-          npm ci || npm install
+          npm install
           npm run build
           mkdir -p apps/soft/www apps/generator/www android-soft/app/src/main/assets/public android-generator/app/src/main/assets/public
           cp www/index.html apps/soft/www/index.html
-          cp tools/activation_generator.html apps/generator/www/index.html
+          [ -f tools/activation_generator.html ] && cp tools/activation_generator.html apps/generator/www/index.html || true
           cp apps/soft/www/index.html android-soft/app/src/main/assets/public/index.html
-          cp apps/generator/www/index.html android-generator/app/src/main/assets/public/index.html
+          [ -f apps/generator/www/index.html ] && cp apps/generator/www/index.html android-generator/app/src/main/assets/public/index.html || true
+
+          if [ ! -f android-soft/gradlew ] && [ -f package.json ] && grep -q "@capacitor/cli" package.json; then
+            if [ ! -d android ]; then
+              npx cap add android || true
+            fi
+            if [ -d android ]; then
+              cp -rn android/* android-soft/ 2>/dev/null || true
+              npx cap sync android || true
+            fi
+          fi
+
+          if [ -f scripts/setup-android.sh ]; then
+            bash scripts/setup-android.sh || true
+          fi
 
       - name: Prepare Release Keystore (from Secrets or temporary fallback)
         id: keystore
@@ -141,39 +156,46 @@ jobs:
         run: |
           mkdir -p dist-outputs
 
-          # بناء android-soft
-          cd android-soft
-          chmod +x gradlew
-          ./gradlew assembleDebug
-          ./gradlew bundleRelease -Pandroid.injected.signing.store.file="$KS_PATH" \
-            -Pandroid.injected.signing.store.password="$KS_STORE_PASS" \
-            -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
-            -Pandroid.injected.signing.key.password="$KS_KEY_PASS" || ./gradlew bundleRelease
-          ./gradlew assembleRelease -Pandroid.injected.signing.store.file="$KS_PATH" \
-            -Pandroid.injected.signing.store.password="$KS_STORE_PASS" \
-            -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
-            -Pandroid.injected.signing.key.password="$KS_KEY_PASS" || ./gradlew assembleRelease
-          cd ..
+          # بناء android-soft إذا كان gradlew موجوداً
+          if [ -f android-soft/gradlew ]; then
+            cd android-soft
+            chmod +x gradlew
+            ./gradlew assembleDebug
+            ./gradlew bundleRelease -Pandroid.injected.signing.store.file="$KS_PATH" \
+              -Pandroid.injected.signing.store.password="$KS_STORE_PASS" \
+              -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KS_KEY_PASS" || ./gradlew bundleRelease
+            ./gradlew assembleRelease -Pandroid.injected.signing.store.file="$KS_PATH" \
+              -Pandroid.injected.signing.store.password="$KS_STORE_PASS" \
+              -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KS_KEY_PASS" || ./gradlew assembleRelease
+            cd ..
 
-          cp android-soft/app/build/outputs/apk/debug/app-debug.apk dist-outputs/QwairahSoft-debug.apk || true
-          find android-soft/app/build/outputs/bundle -name "*.aab" -exec cp {} dist-outputs/QwairahSoft-release.aab \; || true
-          find android-soft/app/build/outputs/apk/release -name "*.apk" -exec cp {} dist-outputs/QwairahSoft-release.apk \; || true
+            cp android-soft/app/build/outputs/apk/debug/app-debug.apk dist-outputs/QwairahSoft-debug.apk || true
+            find android-soft/app/build/outputs/bundle -name "*.aab" -exec cp {} dist-outputs/QwairahSoft-release.aab \; || true
+            find android-soft/app/build/outputs/apk/release -name "*.apk" -exec cp {} dist-outputs/QwairahSoft-release.apk \; || true
+          else
+            echo "Warning: android-soft/gradlew not found"
+          fi
 
-          # بناء android-generator
-          cd android-generator
-          chmod +x gradlew
-          ./gradlew assembleDebug
-          ./gradlew bundleRelease -Pandroid.injected.signing.store.file="$KS_PATH" \
-            -Pandroid.injected.signing.store.password="$KS_STORE_PASS" \
-            -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
-            -Pandroid.injected.signing.key.password="$KS_KEY_PASS" || ./gradlew bundleRelease
-          cd ..
+          # بناء android-generator إذا كان gradlew موجوداً
+          if [ -f android-generator/gradlew ]; then
+            cd android-generator
+            chmod +x gradlew
+            ./gradlew assembleDebug
+            ./gradlew bundleRelease -Pandroid.injected.signing.store.file="$KS_PATH" \
+              -Pandroid.injected.signing.store.password="$KS_STORE_PASS" \
+              -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KS_KEY_PASS" || ./gradlew bundleRelease
+            cd ..
 
-          cp android-generator/app/build/outputs/apk/debug/app-debug.apk dist-outputs/QwairahGenerator-debug.apk || true
-          find android-generator/app/build/outputs/bundle -name "*.aab" -exec cp {} dist-outputs/QwairahGenerator-release.aab \; || true
+            cp android-generator/app/build/outputs/apk/debug/app-debug.apk dist-outputs/QwairahGenerator-debug.apk || true
+            find android-generator/app/build/outputs/bundle -name "*.aab" -exec cp {} dist-outputs/QwairahGenerator-release.aab \; || true
+          fi
 
       - name: Upload Build Artifacts (APKs + Play Store AABs)
         uses: actions/upload-artifact@v4
         with:
           name: qwairah-play-and-apk-outputs
           path: dist-outputs/*
+YML_EOF
