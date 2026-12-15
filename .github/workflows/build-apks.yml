@@ -9,6 +9,10 @@ on:
 jobs:
   build-apks:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -49,3 +53,27 @@ jobs:
             mkdir -p "$d"
             printf 'ext {\n    minSdkVersion = 23\n    compileSdkVersion = 34\n    targetSdkVersion = 34\n    cordovaAndroidVersion = "12.0.1"\n}\n' > "$d/cordova.variables.gradle"
           done
+
+      - name: Build Qwairah Soft APK
+        run: |
+          cd android-soft
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Build Qwairah Generator APK
+        run: |
+          cd android-generator
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Collect APKs
+        run: |
+          mkdir -p apks
+          cp android-soft/app/build/outputs/apk/debug/app-debug.apk apks/QwairahSoft-debug.apk
+          cp android-generator/app/build/outputs/apk/debug/app-debug.apk apks/QwairahGenerator-debug.apk
+
+      - name: Upload APKs Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qwairah-apks
+          path: apks/*.apk
