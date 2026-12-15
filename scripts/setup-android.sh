@@ -54,9 +54,10 @@ gp = sys.argv[1]
 g = open(gp, encoding="utf-8").read()
 g = re.sub(r"(minSdkVersion\s+)[0-9]+", r"\g<1>22", g)
 if "abiFilters" not in g:
+    ndk_block = '        ndk {\n            abiFilters "armeabi-v7a", "arm64-v8a"\n        }\n'
     g = re.sub(
         r"(defaultConfig\s*\{[\s\S]*?versionName\s+[^\n]+\n)",
-        r"\1        ndk {\n            abiFilters \"armeabi-v7a\", \"arm64-v8a\"\n        }\n",
+        r"\1" + ndk_block,
         g,
         count=1
     )
