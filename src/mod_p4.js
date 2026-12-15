@@ -118,7 +118,7 @@ function p4Commit(rcv,a,amt,cur,opt={}){
   const v={type:rcv?'receipt':'payment',cur,rate:rateOf(cur),box:opt.box||sys('cash'),acc:a.id,amount:amt,date:today(),desc:opt.desc||'بالأمر الصوتي'};
   const s=saveVoucher(v);toast('تم حفظ السند ✔','ok');render();
   const title=`${rcv?'سند قبض':'سند صرف'} رقم ${s.number}`;
-  setTimeout(()=>{offerNotice(a.id,title,`المبلغ: ${num(s.amount)} ${s.cur}\nالبيان: ${s.desc}`);speakText(`تم حفظ ${rcv?'سند القبض':'سند الصرف'} رقم ${s.number} بمبلغ ${num(amt)} ${curName(cur)} ${rcv?'من':'إلى'} ${a.name}، وتم تحديث الرصيد والصندوق. الرصيد الآن ${balanceLine(a.id)}`,true)},300)
+  setTimeout(()=>{offerNotice(a.id,title,`المبلغ: ${num(s.amount)} ${s.cur}\nالبيان: ${s.desc}`,voucherDoc(s));speakText(`تم حفظ ${rcv?'سند القبض':'سند الصرف'} رقم ${s.number} بمبلغ ${num(amt)} ${curName(cur)} ${rcv?'من':'إلى'} ${a.name}، وتم تحديث الرصيد والصندوق. الرصيد الآن ${balanceLine(a.id)}`,true)},300)
  }catch(e){toast(e.message,'err');speakText('تعذّر الحفظ. '+e.message,true)}}
 
 /* ---------- قوالب العمليات السريعة ---------- */

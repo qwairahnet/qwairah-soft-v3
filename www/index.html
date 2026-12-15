@@ -245,6 +245,33 @@ html,body{max-width:100vw;overflow-x:hidden}
 .tier1 .tile.t1{min-height:122px;padding:10px}.tier1 .tile.t1 .tic{font-size:46px}.tier1 .tile.t1 .tt{font-size:17.5px}.tier1 .tile.t1 small{font-size:11px}
 .tier1 .tile.wide{grid-column:1/-1;flex-direction:row;gap:14px;min-height:96px}.tier1 .tile.wide .tic{font-size:46px}.tier1 .tile.wide .tt{font-size:19px}
 .tier2 .tile.t2{min-height:96px;padding:8px}.tier2 .tile.t2 .tic{font-size:32px}.tier2 .tile.t2 .tt{font-size:14.5px}.tier2 .tile.t2 small{font-size:10.5px}
+
+.p7hint{font-size:12.5px;color:#d9b24a;margin:2px 0 6px;min-height:0;line-height:1.5}
+.p7st td:nth-child(3){white-space:normal;min-width:150px;text-align:right}
+.p7st td:nth-child(4){color:#7be08a;font-weight:700}.p7st td:nth-child(5){color:#ff8f8f;font-weight:700}.p7st td:last-child{font-weight:800;white-space:nowrap}
+.p7st tbody tr:nth-child(even){background:rgba(255,255,255,.04)}
+.p7sec{margin:8px 0}
+.p7bar{position:sticky;bottom:44px;z-index:30;margin-top:10px;padding:8px 10px;border:1px solid #d9b24a;border-radius:14px;background:rgba(10,28,46,.97);box-shadow:0 -4px 14px #0008}
+.p7bt{font-size:12px;opacity:.8}.p7bv{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0;font-size:16px}
+.p7b.dr b{color:#7be08a}.p7b.cr b{color:#ff8f8f}.p7bb{display:flex;gap:6px;flex-wrap:wrap}
+.p7st{font-size:12.5px}.p7st th,.p7st td{padding:6px 5px}
+
+.p7head{border:1px solid #d9b24a;border-radius:16px;padding:12px;margin-bottom:10px;background:linear-gradient(160deg,rgba(217,178,74,.12),rgba(0,0,0,.25))}
+.p7hr{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.p7hn{font-size:22px;font-weight:800;color:#f1d27a}.p7hs{font-size:12.5px;opacity:.8;margin:2px 0}
+.p7ph{color:#7be08a;font-weight:700;text-decoration:none;border:1px solid #2e7d4b;border-radius:20px;padding:4px 10px}
+.p7bigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.p7bigb{border-radius:12px;padding:8px;background:rgba(255,255,255,.06);text-align:center}.p7bigb b{display:block;font-size:22px}
+.p7bigb.dr b{color:#7be08a}.p7bigb.cr b{color:#ff8f8f}.p7bigb span{font-size:12px;opacity:.85}
+.p7acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.p7acts .btn{flex:1 1 45%}
+.p7more{display:flex;flex-wrap:wrap;gap:6px}.p7more .btn{flex:1 1 45%}
+
+.p7head{padding:10px 12px;margin-bottom:8px;border:1px solid #d9b24a;border-radius:14px;background:linear-gradient(135deg,rgba(217,178,74,.18),rgba(0,0,0,.2))}
+.p7hn{font-size:20px;font-weight:800}.p7hm{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;opacity:.9;margin-top:4px}
+.p7acts{display:grid;grid-template-columns:1fr;gap:6px;margin:8px 0}
+.p7grp{border:1px solid rgba(217,178,74,.4);border-radius:12px;padding:6px 8px}
+.p7gt{font-size:12.5px;opacity:.8;margin-bottom:4px}.p7gb{display:flex;flex-wrap:wrap;gap:6px}
+.p7ab{flex:1 1 30%;min-width:96px}
 </style>
 </head>
 <body>
@@ -734,7 +761,7 @@ function numWords(n){n=Math.floor(Math.abs(n));if(n===0)return 'صفر';
  const sc=[null,['ألف','ألفان','آلاف'],['مليون','مليونان','ملايين'],['مليار','ملياران','مليارات'],['تريليون','تريليونان','تريليونات']];const gs=[];let x=n;while(x>0){gs.push(x%1000);x=Math.floor(x/1000)}
  const out=[];for(let i=gs.length-1;i>=0;i--){const v=gs[i];if(!v)continue;if(i===0)out.push(tri(v));else{const s=sc[i];out.push(v===1?s[0]:v===2?s[1]:v<=10?tri(v)+' '+s[2]:tri(v)+' '+s[0])}}
  return out.join(' و')}
-function tafqeet(amount,curName){const a=Math.abs(+amount||0),i=Math.floor(a+1e-9),c=Math.round((a-i)*100);let t=numWords(i)+' '+(curName||'');if(c)t+=' و'+numWords(c)+' من مائة';return t+' فقط لا غير'}
+
 
 const PRINT_CSS=`*{box-sizing:border-box;font-family:Tahoma,Arial,sans-serif}body{margin:0;background:#fff;color:#111}
 .pdoc{width:100%;max-width:820px;margin:0 auto;padding:18px 22px;direction:rtl;background:#fff;color:#111;line-height:1.7}
@@ -808,7 +835,7 @@ const docText=d=>[d.title,...(d.meta||[]).filter(m=>m[1]).map(m=>m[0]+': '+m[1])
 
 function balanceLine(accId){const b=balance(accId),n=DB.settings.notif;const ks=Object.keys(b.cur);if(!ks.length)return '';
  return ks.map(k=>{const v=r2(b.cur[k].dr-b.cur[k].cr);return v===0?`0 ${k}`:`${v>0?n.owe:n.have} ${num(Math.abs(v))} ${k}`}).join(' | ')}
-function noticeText(accId,title,detail){const n=DB.settings.notif,P=DB.settings.personal;const L=[];
+function noticeText_o(accId,title,detail){const n=DB.settings.notif,P=DB.settings.personal;const L=[];
  if(n.showIO&&n.intro)L.push(n.intro);L.push(`*${P.name}*`,title);if(n.date)L.push('التاريخ: '+today()+(DB.settings.other.showTime?' '+nowTime():''));if(n.details&&detail)L.push(detail);
  L.push('الرصيد: '+balanceLine(accId));if(n.showIO&&n.outro)L.push(n.outro);return L.join('\n')}
 
@@ -1479,10 +1506,10 @@ PAGES.settings=()=>{
   ['notif','📨 الإشعارات'],
   ['backup','☁️ النسخ والربط (إيميل/درايف)'],
   ['users','👥 المستخدمون والصلاحيات'],
-  ['p3','🧩 ميزات متقدمة'],['p4','🧠 خدمات ذكية'],['p5','🎨 التصميم والصوت'],['sync','🔄 المزامنة'],['hdr','🖨️ ترويسة الطباعة'],['look','🎛️ الشكل والأزرار'],['monthly','📅 شهري وترخيص'],
+  ['p3','🧩 ميزات متقدمة'],['p4','🧠 خدمات ذكية'],['p5','🎨 التصميم والصوت'],['p7','✍️ التفقيط'],['sync','🔄 المزامنة'],['hdr','🖨️ ترويسة الطباعة'],['look','🎛️ الشكل والأزرار'],['monthly','📅 شهري وترخيص'],
   ['other','⚡ إعدادات إضافية']
  ],STAB,'setSTab');
- let b='';{const X=(STAB==='sync')?syncTabHtml()+cloudBakCardHtml():(STAB==='p3')?p3TabHtml():(STAB==='p4')?p4TabHtml():(STAB==='p5')?p5TabHtml():extraTabHtml(STAB);if(X!==null&&X!==undefined)b=X}
+ let b='';{const X=(STAB==='sync')?syncTabHtml()+cloudBakCardHtml():(STAB==='p3')?p3TabHtml():(STAB==='p4')?p4TabHtml():(STAB==='p5')?p5TabHtml():(STAB==='p7')?p7TabHtml():extraTabHtml(STAB);if(X!==null&&X!==undefined)b=X}
 
  if(STAB==='personal'){
   b=`<div class="card"><div class="grid2">
@@ -1906,7 +1933,7 @@ const isCancel=e=>/cancel|dismiss|abort|canceled/i.test((e&&(e.message||e.errorM
 
 function openExternal(url){
  if(isNative){try{location.href=url}catch(e){}}
- else window.open(url,'_blank','noopener');
+ else return window.open(url,'_blank');
 }
 
 /* ---------- الملفات: تنزيل في المتصفح، ومشاركة/حفظ عبر قائمة أندرويد ---------- */
@@ -2081,6 +2108,27 @@ window.addEventListener('popstate',()=>{
 });
 if(isNative){
  try{(CAP.addListener?CAP.addListener('App','backButton',()=>{if(modalOpen()){closeTopModal();return}if(NAV.length>1){history.back();return}homeBack()}):0)}catch(e){}
+}
+
+/* إرسال مباشر إلى محادثة واتساب الرقم نفسه (صورة/PDF + نص) */
+async function waDirect(phone,text,docFn,mode){
+ const dg=normPhone(phone).replace(/\D/g,'');let blob=null,fn='',mime='image/png';
+ try{if(docFn&&mode!=='text_only'){const d=typeof docFn==='function'?docFn():docFn;
+  if(mode==='pdf_only'||mode==='pdf_text'){blob=await docPdfBlob(d);fn=safeName(d.title)+'.pdf';mime='application/pdf'}
+  else{blob=await canvasBlob(await bodyToCanvas(docBody(d)),'png');fn=safeName(d.title)+'.png'}}}catch(e){blob=null}
+ if(isNative){
+  try{let b64='';if(blob){b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(blob)})}
+   await nat('QwairahNative','sendWhatsApp',{phone:dg,text,base64:b64,mime,name:fn||'x.png'});return true}catch(e){}
+  openChannel('wa',phone,text);return true;
+ }
+ if(blob&&(DB.settings.p7||{}).webShare){try{await deliverFile(blob,fn,{title:fn,text,share:true});return true}catch(e){if(isCancel(e))return false}}
+ if(blob&&typeof p7c==='function'&&p7c().webMode==='share'&&navigator.canShare){try{const f=new File([blob],fn,{type:mime});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text});return true}}catch(e){if(isCancel(e))return false}}
+ if(blob&&mime==='application/pdf'){try{browserDownload(blob,fn);toast('نُزّل ملف PDF — أرفقه في المحادثة المفتوحة','ok')}catch(e){}}
+ else if(blob&&navigator.clipboard&&window.ClipboardItem){try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('نُسخت الصورة — الصقها في المحادثة','ok')}catch(e){}}
+ const url=`https://wa.me/${dg}?text=${encodeURIComponent(text)}`;
+ const w=openExternal(url);
+ if(!w){modal({title:'💬 واتساب',body:'<div class="note">المتصفح منع الفتح التلقائي. اضغط الزر لفتح محادثة العميل.</div>',buttons:[{label:'💬 فتح محادثة واتساب',cls:'btn green',fn:()=>{openExternal(url)}},{label:'إغلاق',cls:'btn'}]})}
+ return true;
 }
 
 
@@ -2807,14 +2855,14 @@ function cloudBakCardHtml(){const c=cloudBakCfg(),st=DB.meta.cloudBak||{},eff=cl
 
 
 /* ===== mod_p3.js — الإرسال التلقائي، جهات الاتصال، الحاسبة، الكاميرا، إعدادات الميزات المتقدمة ===== */
-const P3_DEF={auto:false,autoCh:'wa',autoMode:'text_only',welcome:false,smsDirect:false,
+const P3_DEF={auto:true,autoCh:'wa',autoMode:'img_text',welcome:false,smsDirect:false,
  contactsTap:false,calc:true,camDocs:true,camFacing:'environment',camBarcode:true,speakOps:false,
  hidePhoneStrip:true,chIcons:true,accDocs:true,vpager:true,hpager:true,hideEmpty:false,grpOrder:[],
  ai_pdf:true,ai_jpg:true,ai_png:true,ai_xls:true,ai_print:true,ai_share:true,ai_auth:true,ai_notice:true,ai_send:true,
  ui:'ar',country:'YE',lang2:'en',bilingual:true,
  secOn:false,secCam:true,secVideo:false,secWebAuthn:false,secLive:false,secStrict:false,secAiUrl:'',
  emails:'',emailActive:'',openFile:'share',simpleAuto:true};
-function p3c(){const s=DB.settings;s.p3=Object.assign({},P3_DEF,s.p3||{});return s.p3}
+function p3c(){const s=DB.settings;s.p3=Object.assign({},P3_DEF,s.p3||{});if(!s.p3.waMig){s.p3.waMig=1;s.p3.auto=true;s.p3.autoCh='wa';s.p3.autoMode='img_text'}return s.p3}
 const p3Style=document.createElement('style');
 p3Style.textContent=`
 .p3calcb{border:0;background:#0d6e3f;color:#fff;border-radius:8px;width:30px;height:30px;font-size:16px;cursor:pointer;flex:0 0 auto;margin-inline-start:4px;padding:0;line-height:30px}
@@ -2942,7 +2990,7 @@ function imgField(id,label='📷 مرفق / تصوير مستند'){
 async function p3AttCam(id,front){const d=await p3Camera({facing:front?'user':(p3c().camFacing||'environment'),title:'📷 تصوير مستند'});if(!d)return;const s=await p3Compress(d);window['img_'+id]=s;const pv=$('#'+id+'_pv');if(pv)pv.innerHTML=`<img src="${s}">`}
 
 /* ---------- الإرسال التلقائي ---------- */
-function p3Channels(a){const n=DB.settings.notif,c=p3c();const order=[c.autoCh,...['wa','tg','sms'].filter(k=>k!==c.autoCh)];
+function p3Channels(a){const n=DB.settings.notif,c=p3c();if(c.autoCh==='wa'&&a.phone)return['wa'];const order=[c.autoCh,...['wa','tg','sms'].filter(k=>k!==c.autoCh)];
  const ok=order.filter(k=>n[k]&&a[k]);return ok.length?ok:(a.wa||a.sms||a.tg?order.filter(k=>a[k]).slice(0,1):[c.autoCh])}
 async function p3SmsDirect(phone,text){try{await nat('QwairahNative','sendSms',{phone:normPhone(phone),text});return true}catch(e){return false}}
 async function p3SendAuto(accId,title,detail,doc,opt={}){
@@ -2951,6 +2999,7 @@ async function p3SendAuto(accId,title,detail,doc,opt={}){
  try{
   if(ch==='sms'&&c.smsDirect&&isNative&&await p3SmsDirect(a.phone,text)){toast('أُرسلت الرسالة النصية إلى '+a.name,'ok');return true}
   if(!doc||mode==='text_only'||ch==='sms'){openChannel(ch,a.phone,text);return true}
+  if(ch==='wa'){return await waDirect(a.phone,text,doc,mode)}
   const r=await shareNoticeAttachment(mode,accId,text,doc);
   if(r==='saved'&&ch==='wa'&&(mode==='img_text'||mode==='pdf_text'))openChannel('wa',a.phone,text);
   return true;
@@ -3097,7 +3146,7 @@ function p3sText(pid,head){const p=p3sDB().parties.find(x=>x.id===pid);if(!p)ret
 function p3sSend(pid,head,quiet){const p=p3sDB().parties.find(x=>x.id===pid);if(!p)return;if(!p.phone){if(!quiet)toast('لا رقم جوال لهذا الحساب','err');return}
  const c=p3c(),ch=c.autoCh||'wa',mode=(DB.settings.p5&&DB.settings.p5.simpleMode)||'img_text',text=p3sText(pid,head);
  if(mode==='text_only'||ch!=='wa'){openChannel(ch==='sms'&&c.smsDirect&&isNative?'sms':ch,p.phone,text);return}
- shareNoticeAttachment(mode,'',text,()=>p3sDoc(pid)).then(r=>{if(r==='saved')openChannel('wa',p.phone,text)}).catch(e=>{if(!isCancel(e))toast(e.message,'err')})}
+ waDirect(p.phone,text,()=>p3sDoc(pid),mode).catch(e=>{if(!isCancel(e))toast(e.message,'err')})}
 function p3sAuto(pid,head){if(p3c().simpleAuto)p3sSend(pid,head,true);if(p3c().speakOps){const p=p3sDB().parties.find(x=>x.id===pid);try{speakText('تم '+head+' للحساب '+p.name+'. الرصيد '+p3sBalTxt(pid,p.t),true)}catch(e){}}}
 PAGES.simple=function(prm){
  P3S.t='c';const t='c',S=p3sDB(),L=S.parties.filter(p=>p.t===t);
@@ -3355,7 +3404,7 @@ function p4Commit(rcv,a,amt,cur,opt={}){
   const v={type:rcv?'receipt':'payment',cur,rate:rateOf(cur),box:opt.box||sys('cash'),acc:a.id,amount:amt,date:today(),desc:opt.desc||'بالأمر الصوتي'};
   const s=saveVoucher(v);toast('تم حفظ السند ✔','ok');render();
   const title=`${rcv?'سند قبض':'سند صرف'} رقم ${s.number}`;
-  setTimeout(()=>{offerNotice(a.id,title,`المبلغ: ${num(s.amount)} ${s.cur}\nالبيان: ${s.desc}`);speakText(`تم حفظ ${rcv?'سند القبض':'سند الصرف'} رقم ${s.number} بمبلغ ${num(amt)} ${curName(cur)} ${rcv?'من':'إلى'} ${a.name}، وتم تحديث الرصيد والصندوق. الرصيد الآن ${balanceLine(a.id)}`,true)},300)
+  setTimeout(()=>{offerNotice(a.id,title,`المبلغ: ${num(s.amount)} ${s.cur}\nالبيان: ${s.desc}`,voucherDoc(s));speakText(`تم حفظ ${rcv?'سند القبض':'سند الصرف'} رقم ${s.number} بمبلغ ${num(amt)} ${curName(cur)} ${rcv?'من':'إلى'} ${a.name}، وتم تحديث الرصيد والصندوق. الرصيد الآن ${balanceLine(a.id)}`,true)},300)
  }catch(e){toast(e.message,'err');speakText('تعذّر الحفظ. '+e.message,true)}}
 
 /* ---------- قوالب العمليات السريعة ---------- */
@@ -3746,6 +3795,85 @@ function p6Next(){if(!P6R.on||!P6R.q.length){P6R.on=false;return}const t=P6R.q.s
 function p6Items(i){const [sec,items]=TUT[i];return [sec,...items.map(it=>it.join('. '))]}
 function p6ReadSection(i){if(P6R.on){P6R.on=false;try{speechSynthesis.cancel()}catch(e){}return}toast('🔊 جارٍ القراءة — اضغط مرة أخرى للإيقاف','info');p6Speak(p6Items(i))}
 function p6ReadAll(){if(P6R.on){P6R.on=false;try{speechSynthesis.cancel()}catch(e){}toast('تم الإيقاف','info');return}toast('🎧 جارٍ قراءة الشرح كاملاً — اضغط الزر مرة أخرى للإيقاف','info');p6Speak(TUT.flatMap((_,i)=>p6Items(i)))}
+
+
+/* ===== المرحلة 7: التفقيط الكامل + كشف الحساب المميز + إرسال PDF كامل لواتساب ===== */
+const P7_DEF={doc:true,notice:true,live:true,prefix:'فقط',suffix:'لا غير',sub:true,only:true,subNames:{YER:'فلس',SAR:'هللة',USD:'سنت',AED:'فلس',EUR:'سنت',EGP:'قرش',KWD:'فلس',QAR:'درهم',OMR:'بيسة',BHD:'فلس',JOD:'قرش'},stmtTotal:true,pdfStmt:true,webMode:'chat'};
+function p7c(){const s=DB.settings;const o=s.p7=Object.assign({},P7_DEF,s.p7||{});o.subNames=Object.assign({},P7_DEF.subNames,o.subNames||{});return o}
+function p7CodeByName(n){try{const l=(DB.currencies||DB.curs||[]);const f=l.find(c=>c.name===n||c.code===n);return f?f.code:n}catch(e){return n}}
+/* التفقيط: يستبدل الدالة الأساسية (تُستخدم في الفواتير والسندات والقيود) */
+function tafqeet(amount,curNm){
+ const c=p7c(),code=p7CodeByName(curNm),a=Math.abs(+amount||0),i=Math.floor(a+1e-9),f=Math.round((a-i)*100);
+ let t=numWords(i)+' '+(curNm||'');
+ if(f&&c.sub!==false)t+=' و'+numWords(f)+' '+((c.subNames&&c.subNames[code])||'جزء من مائة');
+ else if(f)t+=' و'+numWords(f)+' من مائة';
+ return [c.only?c.prefix:'',t,c.only?c.suffix:''].filter(Boolean).join(' ').trim()}
+function p7Words(amount,code){return tafqeet(amount,curName(code))}
+/* الإشعارات: إضافة سطر المبلغ كتابةً */
+function noticeText(accId,title,detail){
+ let t=noticeText_o(accId,title,detail);const c=p7c();if(!c.notice||!detail)return t;
+ const seen=[];let m;const re=/(المبلغ|الصافي|بعنا|واشترينا)[:\s]*([\d,]+(?:\.\d+)?)\s*([A-Za-z]{2,5})/g;
+ while((m=re.exec(detail))){const v=parseFloat(m[2].replace(/,/g,'')),cd=m[3].toUpperCase();if(v>0&&(DB.currencies||[]).some?.(x=>x.code===cd)!==false)seen.push((m[1]==='المبلغ'||m[1]==='الصافي'?'كتابةً: ':m[1]+' كتابةً: ')+p7Words(v,cd))}
+ if(!seen.length)return t;
+ const lines=t.split('\n'),k=lines.findIndex(l=>l.startsWith('الرصيد:'));
+ if(k<0)return t+'\n'+seen.join('\n');lines.splice(k,0,...seen);return lines.join('\n')}
+/* معاينة فورية أسفل خانات المبالغ */
+const P7_IDS={vc_amt:'vc_cur',jc_amt:'jc_cur',ex_af:'ex_fc',ex_at:'ex_tc',st_amt:'st_cur',iv_paid:'iv_cur',iv_disc:'iv_cur',iv_fees:'iv_cur',pq_amt:'',pq_total:''};
+document.addEventListener('input',e=>{const el=e.target;if(!el||!el.id||!(el.id in P7_IDS)||!p7c().live)return;p7Hint(el)},true);
+function p7Hint(el){let h=document.getElementById(el.id+'_tfq');
+ if(!h){h=document.createElement('div');h.id=el.id+'_tfq';h.className='p7hint';(el.closest('.plus')||el).insertAdjacentElement('afterend',h)}
+ const v=parseFloat(String(el.value).replace(/,/g,''));if(!(v>0)){h.textContent='';return}
+ const cs=P7_IDS[el.id],cur=(cs&&document.getElementById(cs)&&document.getElementById(cs).value)||baseCur();h.textContent='✍️ '+p7Words(v,cur)}
+/* ===== صفحة الحساب المرتبة ===== */
+const P7_ACC0=PAGES.account;
+function p7Grp(btn){const t=btn.replace(/<[^>]+>/g,'');
+ if(/إغلاق|بحث/.test(t))return 'top';
+ if(/PDF|JPG|PNG|Excel|طباعة|مشاركة|📤 مشاركة/i.test(t)&&!/واتساب|للعميل/.test(t))return 'out';
+ if(/واتساب|إشعار|مصادقة|للعميل|تنبيه/.test(t))return 'talk';return 'mng'}
+PAGES.account=function(p){
+ const r=P7_ACC0(p);if(!r||!r.html)return r;const a=getAcc(p.id);if(!a)return r;
+ const d=statementDoc(p.id,ACC_F);
+ d.sections.forEach(s=>{const old=`<h4 class="sech">${s.title}</h4>`+tbl(s.cols,s.rows,{foot:s.foot});
+  r.html=r.html.split(old).join(`<div class="p7sec"><h4 class="sech">📒 ${s.title} <small class="muted">(${(s.rows||[]).length} حركة)</small></h4>`+tbl(s.cols,s.rows,{foot:s.foot,cls:'p7st'})+`</div>`)});
+ /* الأزرار في مجموعات */
+ const btns=(r.tools||'').match(/<button[\s\S]*?<\/button>/g)||[];const g={top:[],out:[],talk:[],mng:[]};
+ btns.forEach(x=>g[p7Grp(x)].push(x.replace(/class="tb ?[a-z]*"/,'class="btn sm p7ab"')));
+ if(!g.talk.some(x=>/كشف PDF/.test(x)))g.talk.unshift(`<button class="btn green sm p7ab" onclick="p7AccWa('${p.id}')">💬 كشف PDF لواتساب</button>`);
+ r.tools=btns.filter(x=>p7Grp(x)==='top').join('');
+ const blk=(t,l)=>l.length?`<div class="p7grp"><div class="p7gt">${t}</div><div class="p7gb">${l.join('')}</div></div>`:'';
+ const head=`<div class="p7head"><div class="p7hn">${esc(a.name)}${a.enName?` <small dir="ltr">| ${esc(a.enName)}</small>`:''}</div>
+  <div class="p7hm"><span>🔢 ${esc(a.code)}</span><span>📁 ${esc(GRP[a.group].name)}</span>${a.phone?`<span dir="ltr">📱 ${esc(a.phone)}</span>`:'<span class="muted">📱 بدون رقم</span>'}${a.address?`<span>📍 ${esc(a.address)}</span>`:''}</div></div>`;
+ const actions=`<div class="p7acts">${blk('💬 تواصل وإرسال',g.talk)}${blk('📤 تصدير وطباعة',g.out)}${blk('⚙️ إدارة الحساب',g.mng)}</div>`;
+ /* حذف الأزرار القديمة ثم ترتيب: الهوية ← الأرصدة ← الأزرار ← الفلتر ← الكشف */
+ r.html=head+r.html.replace('<div class="filters">',actions+'<div class="filters">');
+ const bs=Object.entries(balance(p.id).cur).map(([cu,v])=>{const n=r2(v.dr-v.cr);return `<span class="p7b ${n>0?'dr':n<0?'cr':''}"><b>${num(Math.abs(n))}</b> ${cu} <small>${n>0?dLbl():n<0?cLbl():'متزن'}</small></span>`}).join('')||'<span class="muted">لا رصيد</span>';
+ r.html+=`<div class="p7bar"><div class="p7bt">الرصيد الحالي — ${esc(a.name)}</div><div class="p7bv">${bs}</div>
+  <div class="p7bb"><button class="btn green sm" onclick="p7AccWa('${p.id}')">💬 واتساب (كشف PDF كامل)</button><button class="btn gold sm" onclick="outDoc(accDoc('${p.id}'),'pdf')">📄 PDF</button></div></div>`;
+ return r};
+async function p7AccWa(id){const a=getAcc(id);if(!a)return;
+ if(!a.phone){toast('لا يوجد رقم جوال لهذا الحساب','err');return}
+ let text=noticeText(id,'كشف حساب','')+'\nالفترة: '+(V('as_from')||'من البداية')+' → '+(V('as_to')||today());
+ if(!isNative){let st=p7StmtText(id);if(st.length>1500)st=st.slice(-1500);text+='\n\n'+st}
+ try{await waDirect(a.phone,text,()=>accDoc(id),'pdf_text')}catch(e){if(!isCancel(e))toast(e.message,'err')}}
+/* ===== تبويب الإعدادات ===== */
+function p7TabHtml(){const c=p7c(),PR=DB.settings.print;
+ const cur=(DB.currencies||[]).map(x=>`<div class="fld"><label>${esc(x.code)} — ${esc(x.name)}: اسم الجزء الأصغر</label><input id="p7_sub_${x.code}" value="${esc((c.subNames||{})[x.code]||'')}" placeholder="مثال: فلس"></div>`).join('');
+ return `<div class="card"><h4 class="sech">✍️ التفقيط (المبلغ بالحروف)</h4>
+ <div class="note">يحوّل أي مبلغ إلى كتابة عربية، ويظهر في المستندات والإشعارات وتحت خانة المبلغ أثناء الإدخال.</div>
+ <label class="chk3"><input type="checkbox" id="p7_doc" ${PR.tafqeet?'checked':''}> إظهار التفقيط في الفواتير والسندات والقيود (PDF/صورة/طباعة)</label>
+ <label class="chk3"><input type="checkbox" id="p7_notice" ${c.notice?'checked':''}> إضافة «المبلغ كتابةً» في رسالة الواتساب/الإشعار</label>
+ <label class="chk3"><input type="checkbox" id="p7_live" ${c.live?'checked':''}> معاينة فورية تحت خانة المبلغ أثناء الكتابة</label>
+ <label class="chk3"><input type="checkbox" id="p7_only" ${c.only?'checked':''}> إضافة عبارة البداية والنهاية (فقط … لا غير)</label>
+ <label class="chk3"><input type="checkbox" id="p7_sub" ${c.sub!==false?'checked':''}> تسمية الكسور بالجزء الأصغر (فلس/هللة/سنت)</label>
+ <div class="grid2">${fld('عبارة البداية',`<input id="p7_prefix" value="${esc(c.prefix)}">`)}${fld('عبارة النهاية',`<input id="p7_suffix" value="${esc(c.suffix)}">`)}</div>
+ <h4 class="sech">🪙 أسماء الأجزاء الأصغر لكل عملة</h4><div class="grid2">${cur}</div>
+ <h4 class="sech">💬 طريقة الإرسال عبر المتصفح</h4><label class="chk3"><input type="checkbox" id="p7_webShare" ${c.webShare?'checked':''}> فتح قائمة المشاركة بالصورة (تختار جهة الاتصال بنفسك) بدل فتح محادثة الرقم مباشرة بالنص</label><div class="note">المتصفحات لا تسمح بإرفاق صورة داخل محادثة رقم محدد. الافتراضي: فتح محادثة الرقم نفسه مباشرة مع نص مفصّل. صورة المستند تُرسل مباشرة للرقم فقط من تطبيق الأندرويد (APK).</div><div class="fld"><label>معاينة</label><div class="note" id="p7_prev">${esc(tafqeet(1250.5,curName(baseCur())))}</div></div>
+ <button class="btn orange" onclick="p7Save()">💾 حفظ</button></div>
+ <div class="card"><h4 class="sech">📒 كشف الحساب والواتساب</h4><div class="note">في صفحة أي حساب: يظهر الرصيد في أسفل الصفحة، وزر واتساب يرسل كشف الحساب كاملاً (التاريخ والمستند والبيان والمدين والدائن والرصيد) بملف PDF إلى رقم الحساب مباشرة.</div></div>`}
+function p7Save(){const c=p7c();DB.settings.print.tafqeet=$('#p7_doc').checked;
+ ['notice','live','only','sub','webShare'].forEach(k=>c[k]=$('#p7_'+k).checked);c.webMode=V('p7_webMode');c.prefix=V('p7_prefix');c.suffix=V('p7_suffix');
+ (DB.currencies||[]).forEach(x=>{const e=$('#p7_sub_'+x.code);if(e)c.subNames[x.code]=e.value.trim()});
+ commit();toast('تم حفظ إعدادات التفقيط ✔','ok');render()}
 
 
 /* ===== mod_ui.js — الشاشة الرئيسية بالصفوف الثلاثة، الترويسة، الشريط، الشريط السفلي، الملخص المالي، التعليم، الصندوق ===== */

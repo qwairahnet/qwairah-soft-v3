@@ -81,7 +81,7 @@ function p3sText(pid,head){const p=p3sDB().parties.find(x=>x.id===pid);if(!p)ret
 function p3sSend(pid,head,quiet){const p=p3sDB().parties.find(x=>x.id===pid);if(!p)return;if(!p.phone){if(!quiet)toast('لا رقم جوال لهذا الحساب','err');return}
  const c=p3c(),ch=c.autoCh||'wa',mode=(DB.settings.p5&&DB.settings.p5.simpleMode)||'img_text',text=p3sText(pid,head);
  if(mode==='text_only'||ch!=='wa'){openChannel(ch==='sms'&&c.smsDirect&&isNative?'sms':ch,p.phone,text);return}
- shareNoticeAttachment(mode,'',text,()=>p3sDoc(pid)).then(r=>{if(r==='saved')openChannel('wa',p.phone,text)}).catch(e=>{if(!isCancel(e))toast(e.message,'err')})}
+ waDirect(p.phone,text,()=>p3sDoc(pid),mode).catch(e=>{if(!isCancel(e))toast(e.message,'err')})}
 function p3sAuto(pid,head){if(p3c().simpleAuto)p3sSend(pid,head,true);if(p3c().speakOps){const p=p3sDB().parties.find(x=>x.id===pid);try{speakText('تم '+head+' للحساب '+p.name+'. الرصيد '+p3sBalTxt(pid,p.t),true)}catch(e){}}}
 PAGES.simple=function(prm){
  P3S.t='c';const t='c',S=p3sDB(),L=S.parties.filter(p=>p.t===t);

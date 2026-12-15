@@ -19,7 +19,8 @@ p=sys.argv[1];s=open(p,encoding='utf-8').read()
 perms=['android.permission.INTERNET','android.permission.RECORD_AUDIO','android.permission.CAMERA','android.permission.MODIFY_AUDIO_SETTINGS','android.permission.SEND_SMS','android.permission.READ_CONTACTS']
 add=''.join('    <uses-permission android:name="%s" />\n'%x for x in perms if x not in s)
 q='' if 'RECOGNIZE_SPEECH' in s else '    <queries>\n        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>\n        <intent><action android:name="android.intent.action.SEND" /><data android:mimeType="*/*" /></intent>\n    </queries>\n'
-s=s.replace('<application',add+q+'    <application',1)
+pk='' if 'com.whatsapp' in s else '    <queries>\n        <package android:name="com.whatsapp" />\n        <package android:name="com.whatsapp.w4b" />\n    </queries>\n'
+s=s.replace('<application',add+q+pk+'    <application',1)
 open(p,'w',encoding='utf-8').write(s)
 PY
 

@@ -19,7 +19,7 @@ const isCancel=e=>/cancel|dismiss|abort|canceled/i.test((e&&(e.message||e.errorM
 
 function openExternal(url){
  if(isNative){try{location.href=url}catch(e){}}
- else window.open(url,'_blank','noopener');
+ else return window.open(url,'_blank');
 }
 
 /* ---------- الملفات: تنزيل في المتصفح، ومشاركة/حفظ عبر قائمة أندرويد ---------- */
@@ -194,4 +194,25 @@ window.addEventListener('popstate',()=>{
 });
 if(isNative){
  try{(CAP.addListener?CAP.addListener('App','backButton',()=>{if(modalOpen()){closeTopModal();return}if(NAV.length>1){history.back();return}homeBack()}):0)}catch(e){}
+}
+
+/* إرسال مباشر إلى محادثة واتساب الرقم نفسه (صورة/PDF + نص) */
+async function waDirect(phone,text,docFn,mode){
+ const dg=normPhone(phone).replace(/\D/g,'');let blob=null,fn='',mime='image/png';
+ try{if(docFn&&mode!=='text_only'){const d=typeof docFn==='function'?docFn():docFn;
+  if(mode==='pdf_only'||mode==='pdf_text'){blob=await docPdfBlob(d);fn=safeName(d.title)+'.pdf';mime='application/pdf'}
+  else{blob=await canvasBlob(await bodyToCanvas(docBody(d)),'png');fn=safeName(d.title)+'.png'}}}catch(e){blob=null}
+ if(isNative){
+  try{let b64='';if(blob){b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(blob)})}
+   await nat('QwairahNative','sendWhatsApp',{phone:dg,text,base64:b64,mime,name:fn||'x.png'});return true}catch(e){}
+  openChannel('wa',phone,text);return true;
+ }
+ if(blob&&(DB.settings.p7||{}).webShare){try{await deliverFile(blob,fn,{title:fn,text,share:true});return true}catch(e){if(isCancel(e))return false}}
+ if(blob&&typeof p7c==='function'&&p7c().webMode==='share'&&navigator.canShare){try{const f=new File([blob],fn,{type:mime});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text});return true}}catch(e){if(isCancel(e))return false}}
+ if(blob&&mime==='application/pdf'){try{browserDownload(blob,fn);toast('نُزّل ملف PDF — أرفقه في المحادثة المفتوحة','ok')}catch(e){}}
+ else if(blob&&navigator.clipboard&&window.ClipboardItem){try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('نُسخت الصورة — الصقها في المحادثة','ok')}catch(e){}}
+ const url=`https://wa.me/${dg}?text=${encodeURIComponent(text)}`;
+ const w=openExternal(url);
+ if(!w){modal({title:'💬 واتساب',body:'<div class="note">المتصفح منع الفتح التلقائي. اضغط الزر لفتح محادثة العميل.</div>',buttons:[{label:'💬 فتح محادثة واتساب',cls:'btn green',fn:()=>{openExternal(url)}},{label:'إغلاق',cls:'btn'}]})}
+ return true;
 }

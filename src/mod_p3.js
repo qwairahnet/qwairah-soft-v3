@@ -1,12 +1,12 @@
 /* ===== mod_p3.js — الإرسال التلقائي، جهات الاتصال، الحاسبة، الكاميرا، إعدادات الميزات المتقدمة ===== */
-const P3_DEF={auto:false,autoCh:'wa',autoMode:'text_only',welcome:false,smsDirect:false,
+const P3_DEF={auto:true,autoCh:'wa',autoMode:'img_text',welcome:false,smsDirect:false,
  contactsTap:false,calc:true,camDocs:true,camFacing:'environment',camBarcode:true,speakOps:false,
  hidePhoneStrip:true,chIcons:true,accDocs:true,vpager:true,hpager:true,hideEmpty:false,grpOrder:[],
  ai_pdf:true,ai_jpg:true,ai_png:true,ai_xls:true,ai_print:true,ai_share:true,ai_auth:true,ai_notice:true,ai_send:true,
  ui:'ar',country:'YE',lang2:'en',bilingual:true,
  secOn:false,secCam:true,secVideo:false,secWebAuthn:false,secLive:false,secStrict:false,secAiUrl:'',
  emails:'',emailActive:'',openFile:'share',simpleAuto:true};
-function p3c(){const s=DB.settings;s.p3=Object.assign({},P3_DEF,s.p3||{});return s.p3}
+function p3c(){const s=DB.settings;s.p3=Object.assign({},P3_DEF,s.p3||{});if(!s.p3.waMig){s.p3.waMig=1;s.p3.auto=true;s.p3.autoCh='wa';s.p3.autoMode='img_text'}return s.p3}
 const p3Style=document.createElement('style');
 p3Style.textContent=`
 .p3calcb{border:0;background:#0d6e3f;color:#fff;border-radius:8px;width:30px;height:30px;font-size:16px;cursor:pointer;flex:0 0 auto;margin-inline-start:4px;padding:0;line-height:30px}
@@ -134,7 +134,7 @@ function imgField(id,label='📷 مرفق / تصوير مستند'){
 async function p3AttCam(id,front){const d=await p3Camera({facing:front?'user':(p3c().camFacing||'environment'),title:'📷 تصوير مستند'});if(!d)return;const s=await p3Compress(d);window['img_'+id]=s;const pv=$('#'+id+'_pv');if(pv)pv.innerHTML=`<img src="${s}">`}
 
 /* ---------- الإرسال التلقائي ---------- */
-function p3Channels(a){const n=DB.settings.notif,c=p3c();const order=[c.autoCh,...['wa','tg','sms'].filter(k=>k!==c.autoCh)];
+function p3Channels(a){const n=DB.settings.notif,c=p3c();if(c.autoCh==='wa'&&a.phone)return['wa'];const order=[c.autoCh,...['wa','tg','sms'].filter(k=>k!==c.autoCh)];
  const ok=order.filter(k=>n[k]&&a[k]);return ok.length?ok:(a.wa||a.sms||a.tg?order.filter(k=>a[k]).slice(0,1):[c.autoCh])}
 async function p3SmsDirect(phone,text){try{await nat('QwairahNative','sendSms',{phone:normPhone(phone),text});return true}catch(e){return false}}
 async function p3SendAuto(accId,title,detail,doc,opt={}){
@@ -143,6 +143,7 @@ async function p3SendAuto(accId,title,detail,doc,opt={}){
  try{
   if(ch==='sms'&&c.smsDirect&&isNative&&await p3SmsDirect(a.phone,text)){toast('أُرسلت الرسالة النصية إلى '+a.name,'ok');return true}
   if(!doc||mode==='text_only'||ch==='sms'){openChannel(ch,a.phone,text);return true}
+  if(ch==='wa'){return await waDirect(a.phone,text,doc,mode)}
   const r=await shareNoticeAttachment(mode,accId,text,doc);
   if(r==='saved'&&ch==='wa'&&(mode==='img_text'||mode==='pdf_text'))openChannel('wa',a.phone,text);
   return true;
