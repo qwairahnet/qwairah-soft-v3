@@ -170,3 +170,100 @@ if (window.QwairahBridge && typeof window.QwairahBridge === 'object') {
   window.QwairahBridge.openPdf = openPdf;
   window.QwairahBridge.openImage = openImage;
 }
+
+
+async function speakText(text) {
+  const native = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.QwairahAndroidPlugin) || null;
+  if (native && typeof native.speakText === 'function') {
+    return await native.speakText({ text: String(text || '') });
+  }
+  if ('speechSynthesis' in window && text) {
+    const u = new SpeechSynthesisUtterance(String(text));
+    u.lang = 'ar';
+    window.speechSynthesis.speak(u);
+    return { ok: true, mode: 'web-tts', spoken: text };
+  }
+  return { ok: false, error: 'النطق غير مدعوم' };
+}
+
+async function startVoiceInput(lang) {
+  lang = lang || 'ar-YE';
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return { ok: false, error: 'التعرف الصوتي غير مدعوم على هذا الجهاز' };
+  return await new Promise((resolve) => {
+    try {
+      const rec = new SR();
+      rec.lang = lang;
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onresult = (ev) => {
+        const transcript = (ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript) || '';
+        resolve({ ok: true, transcript });
+      };
+      rec.onerror = (ev) => resolve({ ok: false, error: (ev && ev.error) || 'speech-error' });
+      rec.start();
+    } catch (e) {
+      resolve({ ok: false, error: e.message });
+    }
+  });
+}
+
+async function openCameraNative(front) {
+  const native = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.QwairahAndroidPlugin) || null;
+  if (native && typeof native.openCameraIntent === 'function') {
+    return await native.openCameraIntent({ front: Boolean(front) });
+  }
+  return { ok: false, error: 'واجهة الكاميرا غير متاحة' };
+}
+
+async function getLocationNative() {
+  const native = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.QwairahAndroidPlugin) || null;
+  if (native && typeof native.getCurrentLocation === 'function') {
+    return await native.getCurrentLocation({});
+  }
+  if (navigator.geolocation) {
+    return await new Promise((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({
+          ok: true,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          mapsUrl: 'https://maps.google.com/?q=' + pos.coords.latitude + ',' + pos.coords.longitude
+        }),
+        (err) => resolve({ ok: false, error: err.message })
+      );
+    });
+  }
+  return { ok: false, error: 'الموقع غير مدعوم' };
+}
+
+async function directSendMessage(opts) {
+  opts = opts || {};
+  const native = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.QwairahAndroidPlugin) || null;
+  const payload = {
+    target: opts.target || 'whatsapp',
+    phone: opts.phone || '',
+    text: opts.text || '',
+    filePath: opts.filePath || '',
+    mimeType: opts.mimeType || '*/*'
+  };
+  if (native && typeof native.directSendMessage === 'function') {
+    return await native.directSendMessage(payload);
+  }
+  const cleanPhone = String(payload.phone || '').replace(/[^0-9]/g, '');
+  if (payload.target === 'telegram') {
+    window.open('https://t.me/share/url?text=' + encodeURIComponent(payload.text || ''), '_blank');
+  } else {
+    const base = cleanPhone ? ('https://wa.me/' + cleanPhone + '?text=') : ('https://api.whatsapp.com/send?text=');
+    window.open(base + encodeURIComponent(payload.text || ''), '_blank');
+  }
+  return { ok: true, mode: 'web-fallback', target: payload.target };
+}
+
+if (window.QwairahBridge && typeof window.QwairahBridge === 'object') {
+  window.QwairahBridge.speakText = speakText;
+  window.QwairahBridge.startVoiceInput = startVoiceInput;
+  window.QwairahBridge.openCameraNative = openCameraNative;
+  window.QwairahBridge.getLocationNative = getLocationNative;
+  window.QwairahBridge.directSendMessage = directSendMessage;
+}

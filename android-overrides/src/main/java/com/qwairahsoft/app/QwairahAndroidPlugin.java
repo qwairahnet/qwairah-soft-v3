@@ -10,6 +10,10 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.media.MediaPlayer;
+import android.speech.tts.TextToSpeech;
+import android.location.Location;
+import android.location.LocationManager;
+import java.util.Locale;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
@@ -895,6 +899,205 @@ public class QwairahAndroidPlugin extends Plugin {
         ret.put("action", "back");
         notifyListeners("qwairahBackPressed", ret);
         call.resolve(ret);
+    }
+
+
+    private TextToSpeech qwairahTts;
+    private boolean qwairahTtsReady = false;
+
+    private void ensureTtsEngine() {
+        if (qwairahTts == null && getContext() != null) {
+            qwairahTts = new TextToSpeech(getContext().getApplicationContext(), status -> {
+                if (status == TextToSpeech.SUCCESS) {
+                    int langRes = qwairahTts.setLanguage(new Locale("ar"));
+                    if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        qwairahTts.setLanguage(Locale.getDefault());
+                    }
+                    qwairahTtsReady = true;
+                }
+            });
+        }
+    }
+
+    @PluginMethod
+    public void speakText(PluginCall call) {
+        String text = call.getString("text", "");
+        if (text == null || text.trim().isEmpty()) {
+            call.reject("النص المراد نطقه فارغ");
+            return;
+        }
+        ensureTtsEngine();
+        if (qwairahTts != null) {
+            qwairahTts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "qwairah_tts_id");
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("spoken", text);
+            call.resolve(ret);
+        } else {
+            call.reject("محرك النطق غير متاح");
+        }
+    }
+
+    @PluginMethod
+    public void openCameraIntent(PluginCall call) {
+        boolean frontCamera = Boolean.TRUE.equals(call.getBoolean("front", false));
+        try {
+            if (getContext() != null && getContext().checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissionForAlias("camera", call, "openCameraAfterPermission");
+                return;
+            }
+            launchCameraIntent(call, frontCamera);
+        } catch (Exception e) {
+            call.reject("تعذر فتح الكاميرا: " + e.getMessage(), e);
+        }
+    }
+
+    @PermissionCallback
+    private void openCameraAfterPermission(PluginCall call) {
+        if (getContext() != null && getContext().checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            launchCameraIntent(call, Boolean.TRUE.equals(call.getBoolean("front", false)));
+        } else {
+            call.reject("تم رفض صلاحية الكاميرا — فعّلها من إعدادات التطبيق");
+        }
+    }
+
+    private void launchCameraIntent(PluginCall call, boolean frontCamera) {
+        android.content.Intent intent = new android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+        if (frontCamera) {
+            intent.putExtra("android.intent.extras.CAMERA_FACING", android.hardware.Camera.CameraInfo.CAMERA_FACING_FRONT);
+            intent.putExtra("android.intent.extras.LENS_FACING_FRONT", 1);
+            intent.putExtra("android.intent.extra.USE_FRONT_CAMERA", true);
+        }
+        if (getActivity() != null && intent.resolveActivity(getActivity().getPackageManager()) != null) {
+            getActivity().startActivity(intent);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("front", frontCamera);
+            call.resolve(ret);
+        } else {
+            call.reject("لا يوجد تطبيق كاميرا متاح على الجهاز");
+        }
+    }
+
+    @PluginMethod
+    public void getCurrentLocation(PluginCall call) {
+        try {
+            if (getContext() != null &&
+                getContext().checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                getContext().checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissionForAlias("location", call, "locationAfterPermission");
+                return;
+            }
+            fetchDeviceLocation(call);
+        } catch (Exception e) {
+            call.reject("تعذر جلب الموقع الجغرافي: " + e.getMessage(), e);
+        }
+    }
+
+    @PermissionCallback
+    private void locationAfterPermission(PluginCall call) {
+        fetchDeviceLocation(call);
+    }
+
+    private void fetchDeviceLocation(PluginCall call) {
+        LocationManager lm = (LocationManager) getContext().getSystemService(android.content.Context.LOCATION_SERVICE);
+        Location best = null;
+        if (lm != null) {
+            for (String p : lm.getProviders(true)) {
+                try {
+                    Location l = lm.getLastKnownLocation(p);
+                    if (l != null && (best == null || l.getAccuracy() < best.getAccuracy())) {
+                        best = l;
+                    }
+                } catch (SecurityException ignored) {}
+            }
+        }
+        JSObject ret = new JSObject();
+        if (best != null) {
+            double lat = best.getLatitude();
+            double lng = best.getLongitude();
+            ret.put("ok", true);
+            ret.put("lat", lat);
+            ret.put("lng", lng);
+            ret.put("mapsUrl", "https://maps.google.com/?q=" + lat + "," + lng);
+            call.resolve(ret);
+        } else {
+            call.reject("تعذر تحديد الموقع — تأكد من تشغيل GPS والصلاحيات");
+        }
+    }
+
+    @PluginMethod
+    public void directSendMessage(PluginCall call) {
+        String target = call.getString("target", "whatsapp");
+        String phone = call.getString("phone", "").replaceAll("[^0-9]", "");
+        String text = call.getString("text", "");
+        String filePath = call.getString("filePath", "");
+        String mimeType = call.getString("mimeType", "*/*");
+
+        try {
+            boolean hasFile = filePath != null && !filePath.trim().isEmpty();
+            android.net.Uri fileUri = null;
+            if (hasFile && getContext() != null) {
+                File f = new File(filePath);
+                if (!f.exists()) {
+                    File alt = new File(getContext().getFilesDir(), filePath);
+                    if (alt.exists()) f = alt;
+                }
+                if (f.exists()) {
+                    fileUri = androidx.core.content.FileProvider.getUriForFile(
+                        getContext(),
+                        getContext().getPackageName() + ".fileprovider",
+                        f
+                    );
+                }
+            }
+
+            String pkg = null;
+            if ("whatsapp".equalsIgnoreCase(target)) pkg = "com.whatsapp";
+            else if ("whatsapp_business".equalsIgnoreCase(target) || "wa_business".equalsIgnoreCase(target)) pkg = "com.whatsapp.w4b";
+            else if ("telegram".equalsIgnoreCase(target)) pkg = "org.telegram.messenger";
+
+            android.content.Intent intent;
+            if (fileUri != null) {
+                intent = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                intent.setType(mimeType != null && !mimeType.isEmpty() ? mimeType : "*/*");
+                intent.putExtra(android.content.Intent.EXTRA_STREAM, fileUri);
+                if (text != null && !text.isEmpty()) {
+                    intent.putExtra(android.content.Intent.EXTRA_TEXT, text);
+                }
+                intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if (pkg != null) intent.setPackage(pkg);
+            } else if ("telegram".equalsIgnoreCase(target)) {
+                String encoded = android.net.Uri.encode(text != null ? text : "");
+                intent = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/share/url?text=" + encoded));
+                if (pkg != null) intent.setPackage(pkg);
+            } else {
+                String url = phone != null && !phone.isEmpty()
+                    ? ("https://wa.me/" + phone + "?text=" + android.net.Uri.encode(text != null ? text : ""))
+                    : ("https://api.whatsapp.com/send?text=" + android.net.Uri.encode(text != null ? text : ""));
+                intent = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
+                if (pkg != null) intent.setPackage(pkg);
+            }
+
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (getActivity() != null) {
+                try {
+                    getActivity().startActivity(intent);
+                } catch (android.content.ActivityNotFoundException ex) {
+                    intent.setPackage(null);
+                    getActivity().startActivity(android.content.Intent.createChooser(intent, "إرسال عبر"));
+                }
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("target", target);
+            ret.put("phone", phone);
+            ret.put("hasFile", fileUri != null);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("تعذر التوجيه المباشر: " + e.getMessage(), e);
+        }
     }
 
 }

@@ -495,3 +495,84 @@ actions['stop-media'] = async function() {
   }
   setOutput({ ok: true, action: 'stop-media' });
 };
+
+
+function getActiveAccountPhone() {
+  const inp = document.querySelector('input[data-qw-phone], input[name*="phone"], input[id*="phone"], input[placeholder*="جوال"], input[placeholder*="واتساب"]');
+  if (inp && inp.value) return inp.value.replace(/[^0-9]/g, '');
+  return (window.QW_ACCOUNT_PHONE || '').replace(/[^0-9]/g, '');
+}
+
+function getDispatchPayload(el) {
+  const phone = (el && el.getAttribute('data-phone')) || getActiveAccountPhone() || '';
+  const text = (el && el.getAttribute('data-text')) || 'إشعار من قويرة سوفت — Qwairah Soft';
+  const filePath = (el && el.getAttribute('data-file-path')) || '';
+  const mimeType = (el && el.getAttribute('data-mime-type')) || '*/*';
+  return { phone, text, filePath, mimeType };
+}
+
+Object.assign(actions, {
+  'open-camera-back': async function() {
+    const bridge = getBridge();
+    const res = bridge && bridge.openCameraNative ? await bridge.openCameraNative(false) : { ok: false, error: 'no-bridge' };
+    setOutput(res);
+    return res;
+  },
+  'open-camera-front': async function() {
+    const bridge = getBridge();
+    const res = bridge && bridge.openCameraNative ? await bridge.openCameraNative(true) : { ok: false, error: 'no-bridge' };
+    setOutput(res);
+    return res;
+  },
+  'voice-listen': async function(el) {
+    const bridge = getBridge();
+    const res = bridge && bridge.startVoiceInput ? await bridge.startVoiceInput('ar-YE') : { ok: false };
+    if (res && res.ok && res.transcript) {
+      const targetSel = el && el.getAttribute('data-target-input');
+      const targetEl = targetSel ? document.querySelector(targetSel) : document.activeElement;
+      if (targetEl && ('value' in targetEl)) {
+        targetEl.value = res.transcript;
+        targetEl.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (bridge && bridge.speakText) {
+        try { await bridge.speakText('تم سماع: ' + res.transcript); } catch (_) {}
+      }
+    }
+    setOutput(res);
+    return res;
+  },
+  'voice-speak': async function(el) {
+    const bridge = getBridge();
+    const txt = (el && el.getAttribute('data-speak-text')) || 'مرحباً بك في نظام قويرة سوفت المحاسبي';
+    const res = bridge && bridge.speakText ? await bridge.speakText(txt) : { ok: false };
+    setOutput(res);
+    return res;
+  },
+  'get-location': async function() {
+    const bridge = getBridge();
+    const res = bridge && bridge.getLocationNative ? await bridge.getLocationNative() : { ok: false };
+    setOutput(res);
+    return res;
+  },
+  'direct-send-wa': async function(el) {
+    const bridge = getBridge();
+    const p = getDispatchPayload(el);
+    const res = bridge && bridge.directSendMessage ? await bridge.directSendMessage({ target: 'whatsapp', ...p }) : { ok: false };
+    setOutput(res);
+    return res;
+  },
+  'direct-send-wab': async function(el) {
+    const bridge = getBridge();
+    const p = getDispatchPayload(el);
+    const res = bridge && bridge.directSendMessage ? await bridge.directSendMessage({ target: 'whatsapp_business', ...p }) : { ok: false };
+    setOutput(res);
+    return res;
+  },
+  'direct-send-tg': async function(el) {
+    const bridge = getBridge();
+    const p = getDispatchPayload(el);
+    const res = bridge && bridge.directSendMessage ? await bridge.directSendMessage({ target: 'telegram', ...p }) : { ok: false };
+    setOutput(res);
+    return res;
+  }
+});
