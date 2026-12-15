@@ -5,16 +5,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT_DIR"
 
-echo "=========================================="
-echo " Qwairah Soft - Android Setup & Assets"
-echo "=========================================="
+echo "=================================================="
+echo " Qwairah Soft - Full Android Setup & Assets Sync"
+echo "=================================================="
 
 WWW_DIR="$ROOT_DIR/www"
 ANDROID_APP="$ROOT_DIR/android/app"
 ANDROID_MAIN="$ANDROID_APP/src/main"
 ANDROID_ASSETS_PUBLIC="$ANDROID_MAIN/assets/public"
 ANDROID_RES_RAW="$ANDROID_MAIN/res/raw"
-ANDROID_RES_MIPMAP="$ANDROID_MAIN/res"
+ANDROID_RES="$ANDROID_MAIN/res"
 
 mkdir -p "$WWW_DIR"
 
@@ -26,24 +26,7 @@ copy_dir_recursive() {
   cp -a "$src/." "$dst/"
 }
 
-# 1. نسخ الملفات الجذرية والوسائط وملفات QwairahSoft_* إلى www/
-for f in \
-  QwairahSoft_index.html \
-  QwairahSoft_actvation_panel.html \
-  QWAIRAH_SOFT.png \
-  Generator_Qwairah_soft.png \
-  QwairahSoft_turorail.mp4 \
-  capacitor.config.json \
-  README_AR.md \
-  qwairah_termux.sh
-do
-  if [ -f "$ROOT_DIR/$f" ]; then
-    cp -f "$ROOT_DIR/$f" "$WWW_DIR/$f"
-    echo "Copied root file -> www/$f"
-  fi
-done
-
-# نسخ بقية الصور ومقاطع الفيديو وملفات QwairahSoft_* في الجذر أو المجلدات الفرعية
+# 1. نسخ جميع ملفات المستودع (صور، فيديو، صوت، HTML، JSON، سكربتات، مجلدات) إلى www/
 while IFS= read -r -d '' file; do
   rel="${file#$ROOT_DIR/}"
   case "$rel" in
@@ -51,22 +34,9 @@ while IFS= read -r -d '' file; do
   esac
   mkdir -p "$WWW_DIR/$(dirname "$rel")"
   cp -f "$file" "$WWW_DIR/$rel"
-done < <(find "$ROOT_DIR" -maxdepth 3 -type f \( \
-  -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \
-  -o -iname "*.gif" -o -iname "*.svg" -o -iname "*.mp4" -o -iname "*.webm" \
-  -o -iname "*.mp3" -o -iname "*.wav" -o -iname "*.ogg" -o -iname "*.json" \
-  -o -name "QwairahSoft_*" \
-\) -print0)
+done < <(find "$ROOT_DIR" -maxdepth 4 -type f -print0)
 
-# نسخ مجلدات إضافية إن وُجدت
-for d in assets media tutorials data templates tools; do
-  if [ -d "$ROOT_DIR/$d" ]; then
-    copy_dir_recursive "$ROOT_DIR/$d" "$WWW_DIR/$d"
-    echo "Copied directory -> www/$d"
-  fi
-done
-
-# التأكد من وجود index.html داخل www/
+# ضمان وجود index.html داخل www/
 if [ ! -f "$WWW_DIR/index.html" ]; then
   if [ -f "$ROOT_DIR/QwairahSoft_index.html" ]; then
     cp -f "$ROOT_DIR/QwairahSoft_index.html" "$WWW_DIR/index.html"
@@ -112,11 +82,10 @@ public class MainActivity extends BridgeActivity {
     }
 }
 JAVA_EOF
-    echo "Created MainActivity.java and registered QwairahAndroidPlugin."
+    echo "Created MainActivity.java with QwairahAndroidPlugin registered."
     return 0
   fi
 
-  # استخراج حزمة MainActivity.java إن لم تكن com.qwairahsoft.app
   local main_pkg
   main_pkg="$(sed -n 's/^package \+\([a-zA-Z0-9_.]\+\);.*/\1/p' "$main_java" | head -n 1)"
   if [ -n "$main_pkg" ] && [ "$main_pkg" != "com.qwairahsoft.app" ]; then
@@ -125,24 +94,14 @@ JAVA_EOF
     if [ -f "$plugin_src" ] && [ ! -f "$target_plugin" ]; then
       mkdir -p "$(dirname "$target_plugin")"
       sed "s/^package com\.qwairahsoft\.app;/package $main_pkg;/" "$plugin_src" > "$target_plugin"
-      echo "Copied QwairahAndroidPlugin to package $main_pkg"
     fi
   fi
 
-  if grep -q "QwairahAndroidPlugin" "$main_java"; then
-    echo "QwairahAndroidPlugin is already registered in $main_java"
-    return 0
-  fi
-
-  node -e '
+  if ! grep -q "QwairahAndroidPlugin" "$main_java"; then
+    node -e '
 const fs = require("fs");
 const file = process.argv[1];
 let src = fs.readFileSync(file, "utf8");
-
-if (!/import\s+com\.getcapacitor\.BridgeActivity\s*;/.test(src)) {
-  src = src.replace(/^(package\s+[^;]+;\s*)/m, "$1\nimport com.getcapacitor.BridgeActivity;\n");
-}
-
 if (/super\.onCreate\s*\(\s*savedInstanceState\s*\)\s*;/.test(src)) {
   src = src.replace(
     /super\.onCreate\s*\(\s*savedInstanceState\s*\)\s*;/,
@@ -154,37 +113,34 @@ if (/super\.onCreate\s*\(\s*savedInstanceState\s*\)\s*;/.test(src)) {
     "$1\n        registerPlugin(QwairahAndroidPlugin.class);"
   );
 }
-
 fs.writeFileSync(file, src, "utf8");
 ' "$main_java"
-  echo "Registered QwairahAndroidPlugin in $main_java"
+    echo "Registered QwairahAndroidPlugin in $main_java"
+  fi
 }
 
 if [ -d "$ANDROID_MAIN" ]; then
   register_plugin_in_main_activity
 fi
 
-# 4. نسخ الأصول والوسائط إلى مجلدات Android assets و res/raw
+# 4. نسخ جميع الأصول والوسائط (بما في ذلك QwairahSoft_turorail.mp4 والصور) إلى assets/public و res/raw
 if [ -d "$ANDROID_MAIN" ]; then
   mkdir -p "$ANDROID_ASSETS_PUBLIC" "$ANDROID_RES_RAW"
   cp -a "$WWW_DIR/." "$ANDROID_ASSETS_PUBLIC/"
-  echo "Synced assets to $ANDROID_ASSETS_PUBLIC"
+  echo "Synced all repository files -> $ANDROID_ASSETS_PUBLIC"
 
-  for media_file in \
-    "$ROOT_DIR/QwairahSoft_turorail.mp4" \
-    "$ROOT_DIR/QWAIRAH_SOFT.png" \
-    "$ROOT_DIR/Generator_Qwairah_soft.png"
-  do
-    if [ -f "$media_file" ]; then
-      base_name="$(basename "$media_file")"
-      raw_name="$(echo "${base_name%.*}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_]/_/g').${base_name##*.}"
-      cp -f "$media_file" "$ANDROID_RES_RAW/$raw_name"
-      echo "Copied raw resource -> res/raw/$raw_name"
-    fi
-  done
+  while IFS= read -r -d '' media_file; do
+    base_name="$(basename "$media_file")"
+    raw_name="$(echo "${base_name%.*}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_]/_/g').${base_name##*.}"
+    cp -f "$media_file" "$ANDROID_RES_RAW/$raw_name"
+    echo "Copied raw media -> res/raw/$raw_name"
+  done < <(find "$ROOT_DIR" -maxdepth 3 -type f \( \
+    -iname "*.mp4" -o -iname "*.mp3" -o -iname "*.wav" -o -iname "*.ogg" \
+    -o -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \
+  \) -print0)
 fi
 
-# 5. توليد أيقونات التطبيق من الشعار
+# 5. توليد الشعار الخارجي للتطبيق (ic_launcher) مع خلفية زمردية لامعة ولمسات ذهبية دون قص
 ICON_SOURCE=""
 if [ -f "$ROOT_DIR/QWAIRAH_SOFT.png" ]; then
   ICON_SOURCE="$ROOT_DIR/QWAIRAH_SOFT.png"
@@ -194,40 +150,100 @@ elif [ -f "$ROOT_DIR/src/logo.webp" ]; then
   ICON_SOURCE="$ROOT_DIR/src/logo.webp"
 fi
 
-if [ -n "$ICON_SOURCE" ] && [ -d "$ANDROID_RES_MIPMAP" ]; then
-  echo "Generating app icons from: $ICON_SOURCE"
+if [ -n "$ICON_SOURCE" ] && [ -d "$ANDROID_RES" ]; then
+  echo "Building external launcher icons from: $ICON_SOURCE"
+
+  # إزالة أي ملفات .webp متعارضة لـ ic_launcher
+  find "$ANDROID_RES" -maxdepth 2 -name "ic_launcher*.webp" -delete 2>/dev/null || true
+
+  # إعداد ألوان وخلفية زمردية-ذهبية للأيقونة التكيفية
+  mkdir -p "$ANDROID_RES/values" "$ANDROID_RES/drawable" "$ANDROID_RES/mipmap-anydpi-v26"
+
+  cat << 'XML_COLORS' > "$ANDROID_RES/values/qwairah_icon_colors.xml"
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="qwairah_emerald_bg">#042417</color>
+    <color name="qwairah_gold_accent">#ffd700</color>
+</resources>
+XML_COLORS
+
+  cat << 'XML_BG' > "$ANDROID_RES/drawable/ic_launcher_background.xml"
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:type="linear"
+        android:angle="135"
+        android:startColor="#02140c"
+        android:centerColor="#0b462d"
+        android:endColor="#031b11" />
+    <stroke android:width="3dp" android:color="#d4af37" />
+</shape>
+XML_BG
+
+  cat << 'XML_ADAPTIVE' > "$ANDROID_RES/mipmap-anydpi-v26/ic_launcher.xml"
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
+XML_ADAPTIVE
+
+  cat << 'XML_ADAPTIVE_ROUND' > "$ANDROID_RES/mipmap-anydpi-v26/ic_launcher_round.xml"
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
+XML_ADAPTIVE_ROUND
+
+  declare -A DENSITIES=(
+    ["mipmap-mdpi"]="48"
+    ["mipmap-hdpi"]="72"
+    ["mipmap-xhdpi"]="96"
+    ["mipmap-xxhdpi"]="144"
+    ["mipmap-xxxhdpi"]="192"
+  )
+
   if command -v magick >/dev/null 2>&1 || command -v convert >/dev/null 2>&1; then
     IM_CMD="magick"
     command -v magick >/dev/null 2>&1 || IM_CMD="convert"
 
-    declare -A DENSITIES=(
-      ["mipmap-mdpi"]="48"
-      ["mipmap-hdpi"]="72"
-      ["mipmap-xhdpi"]="96"
-      ["mipmap-xxhdpi"]="144"
-      ["mipmap-xxxhdpi"]="192"
-    )
-
     for folder in "${!DENSITIES[@]}"; do
       size="${DENSITIES[$folder]}"
-      target_dir="$ANDROID_RES_MIPMAP/$folder"
+      target_dir="$ANDROID_RES/$folder"
       mkdir -p "$target_dir"
-      $IM_CMD "$ICON_SOURCE" -resize "${size}x${size}!" "$target_dir/ic_launcher.png" || true
-      $IM_CMD "$ICON_SOURCE" -resize "${size}x${size}!" "$target_dir/ic_launcher_round.png" || true
-      $IM_CMD "$ICON_SOURCE" -resize "${size}x${size}!" "$target_dir/ic_launcher_foreground.png" || true
+
+      # إنشاء خلفية زمردية لامعة + لمسة ذهبية جانبية وتوسيط الشعار بالكامل دون قص
+      inner_w=$((size * 76 / 100))
+      inner_h=$((size * 76 / 100))
+
+      $IM_CMD -size "${size}x${size}" "gradient:#02160d-#0b4a2f" \
+        \( +clone -sparse-color Barycentric "0,0 #d4af37 ${size},0 #042417 0,${size} #042417 ${size},${size} #ffd700" -compose SoftLight -composite \) \
+        \( "$ICON_SOURCE" -background none -resize "${inner_w}x${inner_h}" \) \
+        -gravity center -compose Over -composite \
+        "$target_dir/ic_launcher.png" || true
+
+      cp -f "$target_dir/ic_launcher.png" "$target_dir/ic_launcher_round.png" || true
+
+      $IM_CMD -size "${size}x${size}" xc:none \
+        \( "$ICON_SOURCE" -background none -resize "${inner_w}x${inner_h}" \) \
+        -gravity center -compose Over -composite \
+        "$target_dir/ic_launcher_foreground.png" || true
     done
-    echo "Updated mipmap launcher icons."
+    echo "Generated glossy emerald & gold launcher icons across all mipmap densities."
   else
-    echo "ImageMagick not found; copying source icon to mipmap folders as fallback."
-    for folder in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
-      mkdir -p "$ANDROID_RES_MIPMAP/$folder"
-      cp -f "$ICON_SOURCE" "$ANDROID_RES_MIPMAP/$folder/ic_launcher.png"
-      cp -f "$ICON_SOURCE" "$ANDROID_RES_MIPMAP/$folder/ic_launcher_round.png"
+    for folder in "${!DENSITIES[@]}"; do
+      target_dir="$ANDROID_RES/$folder"
+      mkdir -p "$target_dir"
+      cp -f "$ICON_SOURCE" "$target_dir/ic_launcher.png"
+      cp -f "$ICON_SOURCE" "$target_dir/ic_launcher_round.png"
+      cp -f "$ICON_SOURCE" "$target_dir/ic_launcher_foreground.png"
     done
+    echo "ImageMagick not found; copied source icon to all mipmap folders."
   fi
 fi
 
-# 6. ضبط صلاحيات الملفات والسكربتات
+# 6. ضبط الصلاحيات
 chmod +x "$ROOT_DIR/scripts/"*.sh "$ROOT_DIR/"*.sh 2>/dev/null || true
 if [ -f "$ROOT_DIR/android/gradlew" ]; then
   chmod +x "$ROOT_DIR/android/gradlew"
@@ -237,6 +253,6 @@ if [ -d "$ROOT_DIR/android" ]; then
   chmod -R u+rwX "$ROOT_DIR/android" 2>/dev/null || true
 fi
 
-echo "=========================================="
+echo "=================================================="
 echo " setup-android.sh completed successfully!"
-echo "=========================================="
+echo "=================================================="

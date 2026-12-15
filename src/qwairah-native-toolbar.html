@@ -1,9 +1,29 @@
-<div id="qwairah-native-toolbar" dir="rtl" style="display:flex;flex-wrap:wrap;gap:10px;padding:12px;background:#05140e;border:1px solid #d4af37;border-radius:12px;font-family:'Tajawal',sans-serif;">
-  <button type="button" data-qw-action="backup-create" style="background:#0c2b1f;color:#ffd700;border:1px solid #d4af37;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:700;">نسخ احتياطي</button>
-  <button type="button" data-qw-action="backup-restore" style="background:#0c2b1f;color:#ffd700;border:1px solid #d4af37;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:700;">استعادة نسخة</button>
-  <button type="button" data-qw-action="share-whatsapp" data-image-path="QWAIRAH_SOFT.png" style="background:#0c2b1f;color:#ffd700;border:1px solid #d4af37;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:700;">واتساب</button>
-  <button type="button" data-qw-action="share-wa-business" data-image-path="QWAIRAH_SOFT.png" style="background:#0c2b1f;color:#ffd700;border:1px solid #d4af37;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:700;">واتساب الأعمال</button>
-  <button type="button" data-qw-action="share-telegram" data-image-path="Generator_Qwairah_soft.png" style="background:#0c2b1f;color:#ffd700;border:1px solid #d4af37;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:700;">تيليجرام</button>
-  <button type="button" data-qw-action="pick-contact" data-phone-target="#phoneInput" data-name-target="#nameInput" style="background:#0c2b1f;color:#ffd700;border:1px solid #d4af37;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:700;">اختيار جهة اتصال</button>
-  <button type="button" data-qw-action="play-tutorial" data-media-source="QwairahSoft_turorail.mp4" data-media-type="video" style="background:linear-gradient(135deg,#d4af37,#ffd700);color:#05140e;border:none;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:800;">الفيديو التعليمي</button>
+<div id="qwairah-native-toolbar" dir="rtl" style="padding:14px;margin:12px 0;background:linear-gradient(90deg,#07442a 0%,#05140e 22%,#05140e 78%,#07442a 100%);border:1.5px solid #d4af37;border-radius:14px;font-family:'Tajawal',sans-serif;color:#ffd700;">
+  <div style="font-weight:800;font-size:15px;margin-bottom:8px;color:#ffd700;">دوال أندرويد وخدمات قويرة سوفت</div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    <input id="qwairah-share-phone" type="text" placeholder="رقم الهاتف (اختياري)" style="flex:1;min-width:140px;padding:8px 10px;border-radius:8px;border:1px solid #d4af37;background:#03120c;color:#fff;font-family:'Tajawal',sans-serif;" />
+    <input id="qwairah-share-text" type="text" placeholder="اكتب الرسالة أو النص المراد إرساله..." style="flex:2;min-width:200px;padding:8px 10px;border-radius:8px;border:1px solid #d4af37;background:#03120c;color:#fff;font-family:'Tajawal',sans-serif;" />
+  </div>
+
+  <div class="qwairah-fn-grid">
+    <button type="button" class="qwairah-fn-btn" data-qw-action="backup-create">نسخ احتياطي</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="backup-restore">استعادة نسخة</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="backup-list">قائمة النسخ</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="share-whatsapp" data-image-path="QWAIRAH_SOFT.png">واتساب + صورة</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="share-wa-business" data-image-path="QWAIRAH_SOFT.png">واتساب أعمال + صورة</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="share-telegram" data-image-path="Generator_Qwairah_soft.png">تيليجرام + صورة</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="check-messengers">فحص برامج المراسلة</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="pick-contact">اختيار جهة اتصال</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="list-contacts">إظهار جهات الاتصال</button>
+    <button type="button" class="qwairah-fn-btn gold-accent" data-qw-action="play-tutorial" data-media-source="QwairahSoft_turorail.mp4">الفيديو التعليمي</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="play-audio" data-media-source="QwairahSoft_turorail.mp4">تشغيل الصوت</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="stop-media">إيقاف الصوت</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="copy-text">نسخ للحافظة</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="paste-text">لصق من الحافظة</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="vibrate-test">اهتزاز الجهاز</button>
+    <button type="button" class="qwairah-fn-btn" data-qw-action="device-info">معلومات الجهاز والشبكة</button>
+  </div>
+
+  <div id="qwairah-android-output" class="qwairah-output-box">جاهز لتنفيذ دوال الأندرويد...</div>
 </div>
