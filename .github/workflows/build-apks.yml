@@ -43,10 +43,10 @@ jobs:
           cp -rf apps/soft/www/* android-soft/app/src/main/assets/public/ 2>/dev/null || true
           cp -rf apps/generator/www/* android-generator/app/src/main/assets/public/ 2>/dev/null || true
 
-      - name: Render safe non-cropped launcher icons
+      - name: Render full-bleed glossy emerald & gold launcher icons
         run: |
           python3 -m pip install --no-cache-dir --break-system-packages Pillow 2>/dev/null || pip install --no-cache-dir Pillow 2>/dev/null || true
-          python3 make_safe_icons.py
+          python3 gen_glossy_icons.py
 
       - name: Provision Capacitor Cordova plugin gradle files
         env:
