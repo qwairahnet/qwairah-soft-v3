@@ -427,3 +427,71 @@ document.addEventListener('backbutton', function(e){
   if (window.history && window.history.length > 1) { e.preventDefault(); window.history.back(); }
 }, false);
 window.addEventListener('popstate', function(){ closeMediaModal(); });
+
+
+function ensureAudioVideoBox() {
+  let box = document.getElementById('qwairah-media-player-box');
+  if (box) return box;
+  box = document.createElement('div');
+  box.id = 'qwairah-media-player-box';
+  box.dir = 'rtl';
+  box.style.cssText = 'margin:10px 0;padding:10px;border-radius:12px;border:1px solid #d4af37;background:#041a11;color:#ffd700;font-family:"Tajawal",sans-serif;';
+  box.innerHTML = '<div style="font-weight:800;margin-bottom:6px;">مشغّل الصوت والفيديو التعليمي (QwairahSoft_turorail.mp4)</div>' +
+    '<audio id="qwairah-audio-player" controls preload="metadata" style="width:100%;margin-bottom:8px;"></audio>' +
+    '<video id="qwairah-video-player" controls playsinline preload="metadata" style="width:100%;max-height:240px;border-radius:8px;background:#000;display:none;"></video>';
+  const out = document.getElementById('qwairah-android-output');
+  if (out && out.parentNode) out.parentNode.insertBefore(box, out);
+  else document.body.appendChild(box);
+  return box;
+}
+
+actions['play-audio'] = async function(el) {
+  const src = (el && el.getAttribute('data-media-source')) || 'QwairahSoft_turorail.mp4';
+  ensureAudioVideoBox();
+  const audio = document.getElementById('qwairah-audio-player');
+  const video = document.getElementById('qwairah-video-player');
+  if (video) { video.pause(); video.style.display = 'none'; }
+  if (audio) {
+    audio.src = src;
+    audio.muted = false;
+    audio.volume = 1.0;
+    try { await audio.play(); } catch (e) { setOutput('تعذر التشغيل التلقائي للصوت، اضغط زر التشغيل في المشغّل: ' + e.message); }
+  }
+  const bridge = getBridge();
+  if (bridge && typeof bridge.playTutorialMedia === 'function') {
+    try { await bridge.playTutorialMedia({ source: src, mediaType: 'audio' }); } catch (_) {}
+  }
+  setOutput({ ok: true, action: 'play-audio', source: src });
+};
+
+actions['play-tutorial'] = async function(el) {
+  const src = (el && el.getAttribute('data-media-source')) || 'QwairahSoft_turorail.mp4';
+  ensureAudioVideoBox();
+  const audio = document.getElementById('qwairah-audio-player');
+  const video = document.getElementById('qwairah-video-player');
+  if (audio) { audio.pause(); }
+  if (video) {
+    video.style.display = 'block';
+    video.src = src;
+    video.muted = false;
+    video.volume = 1.0;
+    try { await video.play(); } catch (e) { setOutput('اضغط زر التشغيل داخل الفيديو: ' + e.message); }
+  }
+  const bridge = getBridge();
+  if (bridge && typeof bridge.playTutorialMedia === 'function') {
+    try { await bridge.playTutorialMedia({ source: src, mediaType: 'video' }); } catch (_) {}
+  }
+  setOutput({ ok: true, action: 'play-tutorial', source: src });
+};
+
+actions['stop-media'] = async function() {
+  const audio = document.getElementById('qwairah-audio-player');
+  const video = document.getElementById('qwairah-video-player');
+  if (audio) { audio.pause(); audio.currentTime = 0; }
+  if (video) { video.pause(); video.currentTime = 0; }
+  const bridge = getBridge();
+  if (bridge && typeof bridge.stopTutorialMedia === 'function') {
+    try { await bridge.stopTutorialMedia(); } catch (_) {}
+  }
+  setOutput({ ok: true, action: 'stop-media' });
+};
