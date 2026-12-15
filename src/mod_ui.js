@@ -2,30 +2,27 @@
 
 /* [المفتاح، الأيقونة، الاسم، الوصف، الطبقة، الجهة] — الجهة: R=عمود اليمين، L=عمود اليسار */
 const HOME_TILE_DEFS=[
- ['inv_sale','🛒','المبيعات','فواتير بيع ومردودات',1,'R'],
  ['inv_pur','📦','المشتريات','فواتير شراء ومردودات',1,'R'],
- ['exchange','💱','مصارفة العملات','بين الصناديق والبنوك والعملاء',1,'R'],
- ['vouchers','💵','سند قبض / صرف','سندات القبض والصرف',1,'L'],
+ ['inv_sale','🛒','المبيعات','فواتير بيع ومردودات',1,'L'],
+ ['vouchers','💵','سند قبض / صرف','سندات القبض والصرف',1,'R'],
  ['journals','📒','قيد يومي','من حساب إلى حساب',1,'L'],
- ['accounts','🏦','الحسابات','دليل الحسابات وكشوفاتها',1,'L'],
- ['stock','🏭','عمليات مخزنية','توريد، صرف، تحويل، جرد',2,'R'],
- ['entries','📑','قيود وحسابات','أرصدة افتتاحية وإقفال سنوي',2,'R'],
+ ['exchange','💱','مصارفة العملات','بين الصناديق والبنوك والعملاء',1,'R'],
+ ['prod_order','⚙️','أمر إنتاج','بالصنف والكمية فقط',1,'L'],
+ ['accounts','🏦','الحسابات','دليل الحسابات وكشوفاتها',1,'R'],
+ ['factory','🏭','التصنيع','وصفات وأوامر إنتاج',1,'L'],
+ ['simple_c','👥','العملاء (بسيط)','دفتر ديون مجاني ومستقل — يعمل بالصوت',1,'W'],
  ['items','🏷️','الأصناف','إدارة الأصناف والأسعار',2,'R'],
  ['currencies','🪙','العملات','عملات وأسعار الصرف',2,'L'],
- ['reports','📊','التقارير','تقارير مالية ومخزنية',2,'L'],
- ['summary','🧮','المركز المالي السريع','نقدية • ديون • موردون • مخزون • مبيعات • ربح',2,'L'],
- ['backup','💾','حفظ نسخة احتياطية','',3,'R'],
- ['gdrive','☁️','حفظ في جوجل','',3,'R'],
- ['restore','♻️','استرجاع نسخة','',3,'R'],
- ['quote','🧾','عرض سعر','',3,'L'],
- ['preq','📝','طلب شراء','',3,'L'],
- ['tutorial','🎓','تعليم الاستخدام','',3,'L'],
- ['audit','🕵️','سجل التدقيق','',3,'R'],
- ['presets','⚡','قوالب سريعة','',3,'L'],
- ['analytics','📈','تحليلات ذكية','',3,'R'],
- ['simple_c','👥','العملاء (بسيط)','دفتر ديون بسيط مستقل',2,'R'],
- ['simple_s','🚚','الموردون (بسيط)','دفتر ديون بسيط مستقل',2,'L']
+ ['stock','📦','عمليات مخزنية','توريد، صرف، تحويل، جرد',2,'R'],
+ ['entries','📑','قيود وحسابات','أرصدة افتتاحية وإقفال',2,'L'],
+ ['reports','📊','التقارير','تقارير مالية ومخزنية',2,'R'],
+ ['summary','🧮','المركز المالي السريع','نقدية • ديون • مخزون • ربح',2,'L'],
+ ['grp_backup','🗄️','النسخ والاسترجاع','حفظ • جوجل • استرجاع',2,'R'],
+ ['grp_quote','📋','عرض سعر وطلب شراء','مستندات غير محاسبية',2,'L'],
+ ['grp_tools','🧠','الرقابة والذكاء','تدقيق • قوالب • تحليلات • صوت',2,'R'],
+ ['tutorial','🎓','تعليم الاستخدام','فيديو • صوت • كتابة',2,'L']
 ];
+const HOME_ROWS=[['inv_pur','inv_sale'],['vouchers','journals'],['exchange','prod_order'],['accounts','factory'],['simple_c'],['items','currencies'],['stock','entries'],['reports','summary'],['grp_backup','grp_quote'],['grp_tools','tutorial']];
 const TILE_META=Object.fromEntries(HOME_TILE_DEFS.map(d=>[d[0],{tier:d[4],side:d[5]}]));
 
 function tileActionFn(key){
@@ -33,9 +30,7 @@ function tileActionFn(key){
   inv_sale:"go('invoices',{kind:'sale'})",inv_pur:"go('invoices',{kind:'purchase'})",exchange:"go('exchange')",
   vouchers:"go('vouchers')",journals:"go('journals')",accounts:"go('accounts')",stock:"go('stock')",entries:"go('entries')",
   items:"go('items')",currencies:"go('currencies')",reports:"go('reports')",summary:"go('summary')",settings:"go('settings')",
-  backup:"backupDb()",gdrive:"go('gdrive')",restore:"go('restore')",tutorial:"go('tutorial')",simple_c:"go('simple',{t:'c'})",audit:"go('audit')",presets:"go('presets')",analytics:"go('analytics')",simple_s:"go('simple',{t:'s'})",
-  quote:"ITAB='quote';go('items')",
-  preq:"ITAB='request';go('items')"
+  prod_order:"go('prod_order')",grp_backup:"go('hub',{g:'grp_backup'})",grp_tools:"go('hub',{g:'grp_tools'})",grp_quote:"go('hub',{g:'grp_quote'})",tutorial:"go('tutorial')",simple_c:"go('simple',{t:'c'})",factory:"go('factory')",
  }[key]||"render()";
 }
 const isActive=()=>{const m=DB.meta;
@@ -52,14 +47,23 @@ function homeOrder(){
 PAGES.home=()=>{
  const ui=DB.settings.ui||{};const hidden=new Set(ui.hiddenTiles||[]);
  const defs=Object.fromEntries(HOME_TILE_DEFS.map(d=>[d[0],d]));
- const order=homeOrder().filter(k=>!hidden.has(k));
  const nRem=DB.reminders.filter(r=>!r.done&&r.when<=today()+'T23:59').length;
- const tile=k=>{const d=defs[k];return `<button class="tile t${d[4]}" onclick="${tileActionFn(k)}" data-k="${k}"><span class="tic">${d[1]}</span><span class="tt">${d[2]}</span>${d[4]<3&&d[3]?`<small>${d[3]}</small>`:''}</button>`};
- const tier=n=>{const R=order.filter(k=>TILE_META[k].tier===n&&TILE_META[k].side==='R'),L=order.filter(k=>TILE_META[k].tier===n&&TILE_META[k].side==='L');
-  if(!R.length&&!L.length)return '';
-  return `<section class="tier tier${n}"><div class="tcol">${R.map(tile).join('')}</div><div class="tcol">${L.map(tile).join('')}</div></section>`};
- return{html:`${nRem?`<button class="btn orange sm" style="margin:6px 0" onclick="go('alerts')">🔔 ${nRem} تنبيه مستحق</button>`:''}${tier(1)}${tier(2)}${tier(3)}`};
+ const tile=k=>{const d=defs[k];return `<button class="tile t${d[4]}${d[5]==='W'?' wide':''}" onclick="${tileActionFn(k)}" data-k="${k}"><span class="tic">${d[1]}</span><span class="tt">${d[2]}</span>${d[3]?`<small>${d[3]}</small>`:''}</button>`};
+ const rows=HOME_ROWS.map(r=>r.filter(k=>!hidden.has(k)&&defs[k]));
+ const sec=t=>{const rs=rows.filter(r=>r.length&&defs[r[0]][4]===t);return rs.length?`<section class="tier tier${t}">${rs.map(r=>r.map(tile).join('')).join('')}</section>`:''};
+ return{html:`${nRem?`<button class="btn orange sm" style="margin:6px 0" onclick="go('alerts')">🔔 ${nRem} تنبيه مستحق</button>`:''}${sec(1)}${sec(2)}`};
 };
+
+/* ---------- صفحات المجموعات (أيقونة كبيرة تضم أيقونات) ---------- */
+const HUBS={
+ grp_backup:{title:'🗄️ النسخ والاسترجاع',items:[['💾','حفظ نسخة احتياطية','ملف كامل يُحفظ ويُشارك',"backupDb()"],['☁️','حفظ في جوجل','إرسال النسخة إلى بريدك/درايف',"go('gdrive')"],['♻️','استرجاع نسخة','من ملف .qsdb أو .json أو .db',"go('restore')"]]},
+ grp_quote:{title:'📋 عروض الأسعار والطلبات',items:[['🧾','عرض سعر','مستند غير محاسبي للعميل',"ITAB='quote';go('items')"],['📝','طلب شراء','طلب للمورد دون قيد',"ITAB='request';go('items')"]]},
+ grp_tools:{title:'🧠 الرقابة والذكاء',items:[['🕵️','سجل التدقيق','من نفّذ ومتى + سلة الاسترجاع',"go('audit')"],['⚡','قوالب سريعة','عمليات متكررة بلمسة',"go('presets')"],['📈','تحليلات ذكية','ABC • نفاد المخزون • التدفق',"go('analytics')"],['🎙️','المساعد الصوتي','نفّذ العمليات بصوتك',"voiceAssistant();setTimeout(voiceListen,250)"]]}
+};
+PAGES.hub=({g})=>{const H=HUBS[g];if(!H)return{title:'—',html:''};
+ const t=(d)=>`<button class="tile t3 hubt" onclick="${d[3]}"><span class="tic">${d[0]}</span><span class="tt">${d[1]}</span><small>${d[2]}</small></button>`;
+ const R=H.items.filter((_,i)=>i%2===0),L=H.items.filter((_,i)=>i%2===1);
+ return{title:H.title,html:`<section class="tier tier3 hub"><div class="tcol">${R.map(t).join('')}</div><div class="tcol">${L.map(t).join('')}</div></section>`}};
 
 /* ---------- المركز المالي السريع (أيقونة واحدة) ---------- */
 PAGES.summary=()=>({title:'🧮 المركز المالي السريع',html:`${dash()}
@@ -158,7 +162,7 @@ function printHeader(){
  if(!(PR.showData&&PR.showHeaderBox))return '';
  const fs=(PR.hdrFont||0),st=fs?`font-size:${fs}px`:'';
  const lg=PR.hdrLogo===false?'':`<img src="${esc(logoSrc())}" alt="Logo" style="height:${PR.hdrLogoH||80}px">`;
- return `<div class="ph3" style="${st}"><div class="ar"><b>${esc(P.name)}</b><div>${esc(P.address||'')}</div><div class="ph" dir="ltr" style="all:unset;display:block;text-align:right">${esc(P.phone||'')}${P.phone2?' • '+esc(P.phone2):''}</div></div><div class="lg">${lg}</div><div class="en"><b>${esc(P.enName||'')}</b><div>${esc(P.enAddress||'')}</div><div>${esc(P.email||'')}</div></div></div>`;
+ return `<div class="ph3" style="${st}"><div class="ar"><b>${esc(P.name)}</b><div>${esc(P.address||'')}</div><div class="ph" dir="ltr" style="all:unset;display:block;text-align:right">${esc((P.phones&&P.phones.length?P.phones:[P.phone,P.phone2].filter(Boolean)).join(' • '))}</div></div><div class="lg">${lg}</div><div class="en"><b>${esc(P.enName||'')}</b><div>${esc(P.enAddress||'')}</div>${(P.emails&&P.emails.length?P.emails:[P.email].filter(Boolean)).map(e=>`<div dir="ltr">${esc(e)}</div>`).join('')}</div></div>`;
 }
 
 /* ---------- أرقام الحسابات: عرض مرفقات الحساب ---------- */
@@ -213,8 +217,29 @@ const TUT=[
   ['التفعيل','أرسل رقم الجهاز للمالك فيرسل كود تفعيل مرتبطاً بجهازك ومدته.'],
   ['ترخيص عن بُعد','إن ضُبط رابط status.json في الإعدادات ← المزامنة والترخيص، يتحقق التطبيق عند الاتصال.']]]
 ];
-PAGES.tutorial=()=>({title:'🎓 تعليم الاستخدام (مكتوب)',html:`<div class="card"><div class="actions"><button class="btn orange big" onclick="p3Tour(0)">▶️ جولة تعليمية بالصوت والشرح</button></div><div class="muted" style="font-size:12.5px">تنتقل بك بين الشاشات مع نطق الشرح بصوت جهازك. الدليل المكتوب أدناه محفوظ كما هو.</div></div><div class="note">دليل مكتوب بالعربية لكل أيقونة وزر وإعداد. اضغط على القسم لفتحه.</div>
- ${TUT.map(([sec,items],i)=>`<details class="sect" ${i===0?'open':''}><summary><b>${sec}</b></summary>${items.map(it=>`<div class="tutitem"><b>${it[0]}</b><div>${it.slice(1).join(' ')}</div></div>`).join('')}</details>`).join('')}
+TUT.push(
+ ['الأيقونات المجمّعة',[
+  ['🗄️ النسخ والاسترجاع','أيقونة كبيرة تفتح صفحة فيها ثلاث أيقونات: حفظ نسخة احتياطية (ملف .qsdb كامل)، حفظ في جوجل (إرسالها لبريدك)، واسترجاع نسخة (من .qsdb أو .json أو قاعدة بيانات .db بخيار دمج أو استبدال). يُنصح بنسخة يومياً.'],
+  ['📋 عروض الأسعار والطلبات','تضم «عرض سعر» للعميل و«طلب شراء» للمورد؛ مستندان للطباعة والإرسال فقط ولا يؤثران على القيود ولا المخزون.'],
+  ['🧠 الرقابة والذكاء','تضم: سجل التدقيق (كل إضافة/تعديل/حذف مع المستخدم والوقت وتقييم المخاطرة وسلة استرجاع)، القوالب السريعة (أزرار عمليات متكررة تدخل فيها المبلغ فقط)، التحليلات الذكية (تصنيف العملاء ABC، توقع نفاد المخزون، توقع التدفق النقدي)، والمساعد الصوتي.']]],
+ ['الصوت والأوامر الصوتية',[
+  ['زر الميكروفون العائم','في الرئيسية. اضغطه وتحدث: «سجّل قبض خمسين ألف من أبو رهيب»، «بيع 3 سكر لأبو رهيب بسعر 150»، «كم باقي على صفوة»، «احسب لي 15 بسعر 3200 مع خصم 500». يعرض النظام مسودة وينطق ملخصها ويسألك «هل أعتمد؟»، فتقول «اعتمد» أو «إلغاء» أو «أعد»، وبعد الحفظ ينطق ما تم.'],
+  ['الرد الصوتي','يُضبط من الإعدادات ← 🎨 التصميم والصوت وتبويب الصوت: اللغة والسرعة، ونطق الاسم والمبلغ عند الاختيار، وشرح كل عملية بعد حفظها لغير القارئين.']]],
+ ['دفتر العملاء البسيط',[
+  ['👥 العملاء (بسيط)','دفتر ديون مجاني ومستقل تماماً عن المحاسبة: أضف عميلاً ورقمه، وسجّل «عليه» أو «سداد» بأي عملة، وأرسل الكشف بواتساب. كل عملية أو تعديل يرسل رسالة للعميل. يعمل بالصوت: «سجل دين خمسمائة على أحمد».']]],
+ ['التصنيع',[
+  ['🏭 الوصفات','لكل منتج: المواد الخام وكمياتها + أجور وتكاليف للدفعة، ويحسب النظام التكلفة والهامش.'],
+  ['⚙️ أمر الإنتاج','يخصم المواد الخام من المخزن ويُدخل المنتج التام بتكلفته ويسجّل قيداً متوازناً، ثم تبيعه بفاتورة مبيعات عادية.']]],
+ ['التصميم والتوقيع',[
+  ['🎨 التصميم والصوت','ألوان وزوايا وخطوط بطاقات الحسابات والآلة الحاسبة وخط النظام وتكبير المحتوى مع أنماط جاهزة.'],
+  ['✍️ التوقيع والختم','وقّع بإصبعك مباشرة وولّد ختماً دائرياً أو مستطيلاً أو ارفع صورة ختم؛ يظهران في المستندات المطبوعة.'],
+  ['📇 🧮 📷','أيقونة جهات الاتصال بجانب حقول الهاتف، والآلة الحاسبة بجانب حقول المبالغ، والكاميرا لتصوير المستندات وإرفاقها.']]]
+);
+
+PAGES.tutorial=()=>({title:'🎓 تعليم الاستخدام',html:`<div class="card"><h4 class="sech">🎬 شرح النظام بالفيديو والصوت والكتابة</h4>
+ <div class="actions"><button class="btn orange big" onclick="p6Video(0)">🎬 الفيديو التعليمي (صور + شرح صوتي)</button><button class="btn gold big" onclick="p6ReadAll()">🎧 اسمع الشرح كاملاً</button><button class="btn big" onclick="p3Tour(0)">▶️ جولة داخل الشاشات الحقيقية</button></div>
+ <div class="muted" style="font-size:12.5px">الشرح الصوتي بصوت جهازك (يحتاج صوتاً عربياً مثبتاً في الجهاز). الدليل المكتوب أدناه بكل أيقونة وزر وإعداد.</div></div>
+ ${TUT.map(([sec,items],i)=>`<details class="sect" ${i===0?'open':''}><summary><b>${sec}</b> <button class="btn sm" onclick="event.preventDefault();event.stopPropagation();p6ReadSection(${i})">🔊</button></summary>${items.map(it=>`<div class="tutitem"><b>${it[0]}</b><div>${it.slice(1).join(' ')}</div></div>`).join('')}</details>`).join('')}
  <div class="card"><div class="actions"><button class="btn orange" onclick="loadDemoData()">🧪 تحميل بيانات تجريبية</button><button class="btn" onclick="resetDemoData()">🗑️ تصفير البيانات</button></div></div>`});
 
 async function shareApp(){
@@ -228,8 +253,7 @@ async function shareApp(){
 function savePersonal(){
  const P=DB.settings.personal;
  P.name=V('p_name').trim()||P.name;
- P.programmer=V('p_prog').trim()||'المهندس والمبرمج المحاسبي / محمد عبدالله عبدالله علي قويره';
- P.address=V('p_addr').trim();P.phone=V('p_phone').trim();
+  P.address=V('p_addr').trim();P.phones=V('p_phones').split(/\n/).map(x=>x.trim()).filter(Boolean);P.phone=P.phones[0]||'';P.phone2=P.phones[1]||'';P.emails=V('p_emails').split(/\n/).map(x=>x.trim()).filter(Boolean);P.email=P.emails[0]||'';
  P.enName=V('p_en').trim();P.enAddress=V('p_ena').trim();
  P.logo=V('p_logo_v').trim()||'QWAIRAH_SOFT.png';P.signature=V('p_sig_v').trim();P.authModel=V('p_auth');
  commit();applyAppearance();toast('تم حفظ البيانات ✔','ok');render();
@@ -369,7 +393,7 @@ function startApp(){
  migrate();migrateUsers();ensureSystem();await bindDeviceId();await flush(true);
  applyAppearance();applyLogos();
  history.replaceState({n:1},'');
- try{if(typeof syncInit==='function')syncInit();cloudBakInit();p3LangInit();p4Init()}catch(e){console.error(e)}
+ try{if(typeof syncInit==='function')syncInit();cloudBakInit();p3LangInit();p4Init();p5Init()}catch(e){console.error(e)}
  $('#sp_enter').onclick=startApp;
  const auto=setTimeout(()=>{if(!$('#splash').hidden)startApp()},1600);
  $('#sp_enter').addEventListener('click',()=>clearTimeout(auto));

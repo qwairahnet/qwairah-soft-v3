@@ -79,32 +79,38 @@ function p3sText(pid,head){const p=p3sDB().parties.find(x=>x.id===pid);if(!p)ret
  tx.forEach(x=>L.push(`${x.date} — ${x.type==='debt'?(p.t==='c'?'عليه':'علينا'):'سداد'} ${num(x.amt)} ${x.cur}${x.note?' ('+x.note+')':''}`));
  L.push('الرصيد: '+p3sBalTxt(pid,p.t));return L.join('\n')}
 function p3sSend(pid,head,quiet){const p=p3sDB().parties.find(x=>x.id===pid);if(!p)return;if(!p.phone){if(!quiet)toast('لا رقم جوال لهذا الحساب','err');return}
- const c=p3c(),ch=c.autoCh||'wa';openChannel(ch==='sms'&&c.smsDirect&&isNative?'sms':ch,p.phone,p3sText(pid,head))}
+ const c=p3c(),ch=c.autoCh||'wa',mode=(DB.settings.p5&&DB.settings.p5.simpleMode)||'img_text',text=p3sText(pid,head);
+ if(mode==='text_only'||ch!=='wa'){openChannel(ch==='sms'&&c.smsDirect&&isNative?'sms':ch,p.phone,text);return}
+ waDirect(p.phone,text,()=>p3sDoc(pid),mode).catch(e=>{if(!isCancel(e))toast(e.message,'err')})}
 function p3sAuto(pid,head){if(p3c().simpleAuto)p3sSend(pid,head,true);if(p3c().speakOps){const p=p3sDB().parties.find(x=>x.id===pid);try{speakText('تم '+head+' للحساب '+p.name+'. الرصيد '+p3sBalTxt(pid,p.t),true)}catch(e){}}}
 PAGES.simple=function(prm){
- if(prm&&prm.t)P3S.t=prm.t;const t=P3S.t,S=p3sDB(),L=S.parties.filter(p=>p.t===t);
- return{title:'🧰 الوضع البسيط',tools:`<button class="tb orange" onclick="p3sPartyModal()">➕ ${t==='c'?'عميل':'مورد'} جديد</button>`,
-  html:`<div class="note">دفتر ديون مبسّط مستقل تماماً عن النظام المحاسبي (لا قيود ولا مخزون). افتح أي حساب وسجّل الدين أو السداد بأي عملة وأرسل الكشف بواتساب.</div>
-  <div class="p3tabs"><button class="${t==='c'?'on':''}" onclick="PAGES_simpleTab('c')">👥 العملاء</button><button class="${t==='s'?'on':''}" onclick="PAGES_simpleTab('s')">🚚 الموردون</button></div>
+ P3S.t='c';const t='c',S=p3sDB(),L=S.parties.filter(p=>p.t===t);
+ return{title:'🧰 الوضع البسيط',tools:`<button class="tb orange" onclick="p3sPartyModal()">➕ حساب عميل جديد</button><button class="tb gold" onclick="voiceAssistant();setTimeout(voiceListen,250)">🎙️ بالصوت</button>`,
+  html:`<div class="note">دفتر ديون العملاء المبسّط — <b>مجاني ومستقل تماماً</b> عن النظام المحاسبي (لا قيود ولا مخزون ولا يُحتسب ضمن عمليات الاشتراك). افتح أي حساب وسجّل الدين أو السداد بأي عملة وأرسل الكشف بواتساب.</div>
+  
   <input id="p3sq" placeholder="🔎 بحث" style="width:100%;margin-bottom:6px" oninput="document.querySelectorAll('.p3sr').forEach(d=>d.style.display=d.dataset.s.includes(this.value.trim().toLowerCase())?'':'none')">
   ${L.map(p=>`<div class="p3acc p3sr" data-s="${esc((p.name+' '+(p.phone||'')).toLowerCase())}" onclick="go('simpled',{id:'${p.id}'})"><div><b>${esc(p.name)}</b><small>${esc(p3sBalTxt(p.id,t))}</small></div><span>›</span></div>`).join('')||'<div class="muted" style="padding:14px">لا يوجد بعد — اضغط ➕</div>'}`}};
 function PAGES_simpleTab(t){P3S.t=t;render()}
 function p3sPartyModal(id){const p=id?p3sDB().parties.find(x=>x.id===id):null;
- modal({title:p?'✏️ تعديل':'➕ إضافة',body:`<div class="grid2">${fld('الاسم',inp('sp_name',p?p.name:''))}${fld('رقم الجوال',inp('sp_phone',p?p.phone:'','type="tel" dir="ltr"'))}</div>`,
+ window.img_sp_img='';
+ modal({title:p?'✏️ تعديل الحساب':'➕ حساب عميل جديد',body:`<div class="grid2">${fld('الاسم',inp('sp_name',p?p.name:''))}${fld('رقم الجوال (يُرسل له الإشعار)',inp('sp_phone',p?p.phone:'','type="tel" dir="ltr"'))}${fld('العنوان',inp('sp_addr',p?p.addr||'':''))}${fld('ملاحظات',inp('sp_notes',p?p.notes||'':''))}</div>${imgField('sp_img','📷 صورة العميل / مستند')}${p&&p.img?`<img src="${p.img}" class="p3thumb">`:''}`,
   buttons:[{label:'💾 حفظ',cls:'btn orange',fn:()=>{const n=V('sp_name').trim();if(!n){toast('أدخل الاسم','err');return false}
-   if(p){p.name=n;p.phone=V('sp_phone').trim()}else p3sDB().parties.push({id:uid(),t:P3S.t,name:n,phone:V('sp_phone').trim()});commit();render()}},{label:'إلغاء',cls:'btn'}]})}
-PAGES.simpled=function({id}){const p=p3sDB().parties.find(x=>x.id===id);if(!p)return{title:'—',html:'لا يوجد'};
+   const o={name:n,phone:V('sp_phone').trim(),addr:V('sp_addr').trim(),notes:V('sp_notes').trim()};if(window.img_sp_img)o.img=window.img_sp_img;
+   if(p)Object.assign(p,o);else p3sDB().parties.push({id:uid(),t:'c',...o});commit();render()}},{label:'إلغاء',cls:'btn'}]})}
+function p3sDetails(id){const p=p3sDB().parties.find(x=>x.id===id);if(!p)return;const tx=p3sDB().tx.filter(x=>x.pid===id);
+ modal({title:'ℹ️ '+esc(p.name),body:`${p.img?`<img src="${p.img}" style="max-width:100%;border-radius:10px">`:''}<div class="kvs"><div>📱 <span dir="ltr">${esc(p.phone||'—')}</span></div><div>📍 ${esc(p.addr||'—')}</div><div>📝 ${esc(p.notes||'—')}</div><div>عدد العمليات: ${tx.length}</div><div><b>الرصيد:</b> ${esc(p3sBalTxt(id,'c'))}</div></div>`,buttons:[{label:'💬 إرسال الكشف',cls:'btn orange',fn:()=>p3sSend(id,'كشف حساب')},{label:'إغلاق',cls:'btn'}]})}
+PAGES.simpled=function({id}){P5_LASTP=id;const p=p3sDB().parties.find(x=>x.id===id);if(!p)return{title:'—',html:'لا يوجد'};
  const bal=p3sBal(id),cards=Object.entries(bal).map(([c,v])=>`<div class="bcard ${v>0?'dr':v<0?'cr':''}"><div>${esc(c)}</div><b>${num(Math.abs(v))}</b><small>${v>0?(p.t==='c'?'عليه':'علينا له'):v<0?(p.t==='c'?'له':'لنا عنده'):'متزن'}</small></div>`).join('')||'<div class="muted">لا حركة</div>';
  const tx=p3sDB().tx.filter(x=>x.pid===id).sort((a,b)=>a.date<b.date?1:-1);
- return{title:`🧰 ${esc(p.name)}`,tools:`<button class="tb orange" onclick="p3sTxModal('${id}')">➕ عملية</button><button class="tb" onclick="p3sSend('${id}','كشف حساب')">💬 إرسال الكشف</button><button class="tb" onclick="outDoc(p3sDoc('${id}'),'pdf')">📄 PDF</button><button class="tb" onclick="outDoc(p3sDoc('${id}'),'png')">🖼️ PNG</button><button class="tb" onclick="outDoc(p3sDoc('${id}'),'xls')">📗 Excel</button><button class="tb" onclick="p3sPartyModal('${id}')">✏️</button><button class="tb" onclick="p3sDelParty('${id}')">🗑️</button>`,
+ return{title:`🧰 ${esc(p.name)}`,tools:`<button class="tb orange" onclick="p3sTxModal('${id}')">➕ عملية</button><button class="tb gold" onclick="voiceAssistant();setTimeout(voiceListen,250)">🎙️</button><button class="tb" onclick="p3sDetails('${id}')">ℹ️ تفاصيل</button><button class="tb" onclick="p3sSend('${id}','كشف حساب')">💬 إرسال الكشف</button><button class="tb" onclick="outDoc(p3sDoc('${id}'),'pdf')">📄 PDF</button><button class="tb" onclick="outDoc(p3sDoc('${id}'),'png')">🖼️ PNG</button><button class="tb" onclick="outDoc(p3sDoc('${id}'),'xls')">📗 Excel</button><button class="tb" onclick="p3sPartyModal('${id}')">✏️</button><button class="tb" onclick="p3sDelParty('${id}')">🗑️</button>`,
   html:`<div class="bcards">${cards}</div><div dir="ltr" style="text-align:right;color:#6b7a72">${esc(p.phone||'')}</div>
-  ${tbl(['التاريخ','النوع','العملة','المبلغ','البيان',''],tx.map(x=>[x.date,x.type==='debt'?(p.t==='c'?'عليه':'علينا'):'سداد',esc(x.cur),num(x.amt),esc(x.note||''),`${iconBtn('✏️','تعديل',`p3sTxModal('${id}','${x.id}')`)}${iconBtn('🗑️','حذف',`p3sDelTx('${id}','${x.id}')`)}`]))}`}};
+  ${tbl(['التاريخ','النوع','العملة','المبلغ','البيان',''],tx.map(x=>[x.date,x.type==='debt'?'عليه':'له (سداد)',esc(x.cur),num(x.amt),esc(x.note||'')+(x.img?` <img src="${x.img}" class="p3thumb" style="width:36px;height:36px">`:''),`${iconBtn('✏️','تعديل',`p3sTxModal('${id}','${x.id}')`)}${iconBtn('🗑️','حذف',`p3sDelTx('${id}','${x.id}')`)}`]))}`}};
 function p3sDoc(id){const p=p3sDB().parties.find(x=>x.id===id),tx=p3sDB().tx.filter(x=>x.pid===id).sort((a,b)=>a.date>b.date?1:-1),bal=p3sBal(id);
  return{kind:'list',title:'كشف حساب — '+p.name,meta:[['التاريخ',today()],['الهاتف',p.phone||'']],sections:[{cols:['التاريخ','النوع','العملة','المبلغ','البيان'],rows:tx.map(x=>[x.date,x.type==='debt'?(p.t==='c'?'عليه':'علينا'):'سداد',x.cur,num(x.amt),esc(x.note||'')]),txt:[1,4]}],totals:Object.entries(bal).map(([c,v])=>['الرصيد '+c,num(Math.abs(v))+' '+(v>0?(p.t==='c'?'عليه':'علينا له'):v<0?(p.t==='c'?'له':'لنا عنده'):'')]),sig:false}}
-function p3sTxModal(pid,txid){const p=p3sDB().parties.find(x=>x.id===pid),old=txid?p3sDB().tx.find(x=>x.id===txid):null;
- modal({title:old?'✏️ تعديل عملية':'➕ عملية جديدة',body:`<div class="grid2">${fld('النوع',sel('st_type',[['debt',p.t==='c'?'دين على العميل (عليه)':'دين علينا للمورد'],['pay',p.t==='c'?'سداد من العميل (له)':'سداد للمورد']],old?old.type:'debt'))}${fld('العملة',sel('st_cur',curOpts(),old?old.cur:baseCur()))}${fld('المبلغ',numInp('st_amt',old?old.amt:''))}${fld('التاريخ',`<input type="date" id="st_date" value="${old?old.date:today()}">`)}</div>${fld('البيان',inp('st_note',old?old.note:''))}`,
+function p3sTxModal(pid,txid){window.img_st_img='';const p=p3sDB().parties.find(x=>x.id===pid),old=txid?p3sDB().tx.find(x=>x.id===txid):null;
+ modal({title:old?'✏️ تعديل عملية':'➕ عملية جديدة',body:`<div class="grid2">${fld('النوع',sel('st_type',[['debt','🔴 عليه — يدين لك'],['pay','🟢 له — سداد/دفعة منه']],old?old.type:'debt'))}${fld('العملة',sel('st_cur',curOpts(),old?old.cur:baseCur()))}${fld('المبلغ',numInp('st_amt',old?old.amt:''))}${fld('التاريخ',`<input type="date" id="st_date" value="${old?old.date:today()}">`)}</div>${fld('البيان',inp('st_note',old?old.note:''))}${imgField('st_img','📷 صورة إيصال/مستند')}`,
   buttons:[{label:'💾 حفظ',cls:'btn orange',fn:()=>{const a=N('st_amt');if(!(a>0)){toast('أدخل المبلغ','err');return false}
-   const o={pid,type:V('st_type'),cur:V('st_cur'),amt:a,date:V('st_date')||today(),note:V('st_note')};
+   const o={pid,type:V('st_type'),cur:V('st_cur'),amt:a,date:V('st_date')||today(),note:V('st_note')};if(window.img_st_img)o.img=window.img_st_img;window.img_st_img='';
    if(old)Object.assign(old,o);else p3sDB().tx.push({id:uid(),...o});commit();render();setTimeout(()=>p3sAuto(pid,old?'تعديل عملية':'تسجيل عملية'),300)}},{label:'إلغاء',cls:'btn'}]})}
 async function p3sDelTx(pid,id){if(!await confirmBox('حذف هذه العملية؟'))return;const S=p3sDB();S.tx=S.tx.filter(x=>x.id!==id);commit();render();setTimeout(()=>p3sAuto(pid,'حذف عملية'),300)}
 async function p3sDelParty(id){if(!await confirmBox('حذف الحساب وكل عملياته؟'))return;const S=p3sDB();S.parties=S.parties.filter(x=>x.id!==id);S.tx=S.tx.filter(x=>x.pid!==id);commit();back()}

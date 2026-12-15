@@ -115,4 +115,43 @@ public class QwairahNativePlugin extends Plugin {
             JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
         } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
     }
+
+    /** يفتح محادثة واتساب مع الرقم مباشرة (بدون قائمة اختيار) ومعها الصورة والنص. */
+    @PluginMethod
+    public void sendWhatsApp(PluginCall call) {
+        String phone = call.getString("phone", "").replaceAll("\\D", "");
+        String text = call.getString("text", "");
+        String b64 = call.getString("base64", "");
+        String mime = call.getString("mime", "image/png");
+        String name = call.getString("name", "qwairah.png").replaceAll("[^A-Za-z0-9._-]", "_");
+        if (phone.isEmpty()) { call.reject("bad phone"); return; }
+        try {
+            Intent it = new Intent(Intent.ACTION_SEND);
+            it.putExtra(Intent.EXTRA_TEXT, text);
+            it.putExtra("jid", phone + "@s.whatsapp.net");
+            if (!b64.isEmpty()) {
+                byte[] data = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                java.io.File dir = new java.io.File(getContext().getCacheDir(), "wa");
+                dir.mkdirs();
+                java.io.File f = new java.io.File(dir, name);
+                java.io.FileOutputStream os = new java.io.FileOutputStream(f);
+                os.write(data); os.close();
+                Uri u = androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+                it.setType(mime);
+                it.putExtra(Intent.EXTRA_STREAM, u);
+                it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } else { it.setType("text/plain"); }
+            String[] pk = new String[]{"com.whatsapp", "com.whatsapp.w4b"};
+            for (String pkg : pk) {
+                try {
+                    it.setPackage(pkg);
+                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    getContext().startActivity(it);
+                    JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
+                    return;
+                } catch (Exception ignore) { }
+            }
+            call.reject("whatsapp not found");
+        } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }
 }

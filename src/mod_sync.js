@@ -1,5 +1,5 @@
 /* ===== mod_sync.js — مزامنة متعددة الأجهزة عبر خادم REST (Firebase Realtime DB أو متوافق) ===== */
-const SYNC_COLS={accounts:'id',items:'id',invoices:'id',vouchers:'id',journals:'id',exchanges:'id',stockOps:'id',openings:'id',quotes:'id',moves:'id',entries:'id',warehouses:'id',currencies:'code',cashCounts:'id',reminders:'id'};
+const SYNC_COLS={boms:'id',prodOrders:'id',accounts:'id',items:'id',invoices:'id',vouchers:'id',journals:'id',exchanges:'id',stockOps:'id',openings:'id',quotes:'id',moves:'id',entries:'id',warehouses:'id',currencies:'code',cashCounts:'id',reminders:'id'};
 function canon(o){if(o===null||typeof o!=='object')return JSON.stringify(o);if(Array.isArray(o))return '['+o.map(canon).join(',')+']';return '{'+Object.keys(o).sort().map(k=>JSON.stringify(k)+':'+canon(o[k])).join(',')+'}'}
 function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)}
 const docHash=d=>fnv(canon(d));

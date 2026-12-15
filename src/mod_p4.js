@@ -31,7 +31,7 @@ function p4Risk(kind,d){
  return{level:['low','medium','high'][lv],why}}
 function p4Cap(d){const c=p4c();if(c.cap>0&&!p4IsAdmin()&&p4Val(d)>c.cap)throw new Error('المبلغ يتجاوز سقف صلاحيتك ('+num(c.cap)+') — يلزم مدير')}
 function p4After(act,kind,r,old){const rk=p4c().risk===false?null:p4Risk(kind,r);p4Log(act,kind,r,old,rk);
- if(rk&&rk.level!=='low'){toast('⚠️ تنبيه مخاطرة ('+(rk.level==='high'?'مرتفعة':'متوسطة')+'): '+rk.why.join('، '),'err');try{if(p3c().speakOps)speakText('تنبيه، '+rk.why[0],true)}catch(e){}}}
+ if(rk&&rk.level!=='low'&&Date.now()-(window.__p4tt||0)>4000){window.__p4tt=Date.now();toast('⚠️ تنبيه مخاطرة ('+(rk.level==='high'?'مرتفعة':'متوسطة')+'): '+rk.why.join('، '),'err');try{if(p3c().speakOps)speakText('تنبيه، '+rk.why[0],true)}catch(e){}}}
 const p4Snap=(col,id)=>{const d=id&&DB[col].find(x=>x.id===id);return d?JSON.parse(JSON.stringify(d)):null};
 function saveInvoice(inv,editId){p4Cap(inv);const old=p4Snap('invoices',editId);const r=saveInvoice_o(inv,editId);p4After(editId?'edit':'add','inv',r,old);return r}
 function saveVoucher(v,editId){p4Cap(v);const old=p4Snap('vouchers',editId);const r=saveVoucher_o(v,editId);p4After(editId?'edit':'add','vch',r,old);return r}
@@ -118,7 +118,7 @@ function p4Commit(rcv,a,amt,cur,opt={}){
   const v={type:rcv?'receipt':'payment',cur,rate:rateOf(cur),box:opt.box||sys('cash'),acc:a.id,amount:amt,date:today(),desc:opt.desc||'بالأمر الصوتي'};
   const s=saveVoucher(v);toast('تم حفظ السند ✔','ok');render();
   const title=`${rcv?'سند قبض':'سند صرف'} رقم ${s.number}`;
-  setTimeout(()=>{offerNotice(a.id,title,`المبلغ: ${num(s.amount)} ${s.cur}\nالبيان: ${s.desc}`);speakText(`تم حفظ ${rcv?'سند القبض':'سند الصرف'} رقم ${s.number} بمبلغ ${num(amt)} ${curName(cur)} ${rcv?'من':'إلى'} ${a.name}، وتم تحديث الرصيد والصندوق. الرصيد الآن ${balanceLine(a.id)}`,true)},300)
+  setTimeout(()=>{offerNotice(a.id,title,`المبلغ: ${num(s.amount)} ${s.cur}\nالبيان: ${s.desc}`,voucherDoc(s));speakText(`تم حفظ ${rcv?'سند القبض':'سند الصرف'} رقم ${s.number} بمبلغ ${num(amt)} ${curName(cur)} ${rcv?'من':'إلى'} ${a.name}، وتم تحديث الرصيد والصندوق. الرصيد الآن ${balanceLine(a.id)}`,true)},300)
  }catch(e){toast(e.message,'err');speakText('تعذّر الحفظ. '+e.message,true)}}
 
 /* ---------- قوالب العمليات السريعة ---------- */
