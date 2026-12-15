@@ -43,62 +43,10 @@ jobs:
           cp -rf apps/soft/www/* android-soft/app/src/main/assets/public/ 2>/dev/null || true
           cp -rf apps/generator/www/* android-generator/app/src/main/assets/public/ 2>/dev/null || true
 
-      - name: Generate Android launcher icons from repo images
+      - name: Render safe non-cropped launcher icons
         run: |
           python3 -m pip install --no-cache-dir --break-system-packages Pillow 2>/dev/null || pip install --no-cache-dir Pillow 2>/dev/null || true
-          python3 - << 'PY'
-          import os
-          try:
-              from PIL import Image
-          except ImportError:
-              print("PIL غير متاح، سيتم الاعتماد على ملفات mipmap الموجودة في المستودع")
-              raise SystemExit(0)
-
-          def find_icon(candidates):
-              for c in candidates:
-                  if os.path.isfile(c):
-                      return c
-              return None
-
-          soft_src = find_icon([
-              "QWAIRAH_SOFT.png", "www/QWAIRAH_SOFT.png", "apps/soft/www/QWAIRAH_SOFT.png",
-              "logo.webp", "www/logo.webp", "apps/soft/www/logo.webp"
-          ])
-          gen_src = find_icon([
-              "Generator_Qwairah_soft.png", "www/Generator_Qwairah_soft.png", "apps/generator/www/Generator_Qwairah_soft.png",
-              "logo.webp", "www/logo.webp", "QWAIRAH_SOFT.png"
-          ])
-
-          sizes = {
-              "mipmap-mdpi": 48,
-              "mipmap-hdpi": 72,
-              "mipmap-xhdpi": 96,
-              "mipmap-xxhdpi": 144,
-              "mipmap-xxxhdpi": 192,
-          }
-
-          for proj, src in [("android-soft", soft_src), ("android-generator", gen_src)]:
-              res_root = os.path.join(proj, "app", "src", "main", "res")
-              if not os.path.isdir(res_root) or not src:
-                  continue
-              im = Image.open(src).convert("RGBA")
-              w, h = im.size
-              side = min(w, h)
-              sq = im.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
-              for folder, px in sizes.items():
-                  d = os.path.join(res_root, folder)
-                  os.makedirs(d, exist_ok=True)
-                  resized = sq.resize((px, px), Image.Resampling.LANCZOS)
-                  for fn in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
-                      resized.save(os.path.join(d, fn), format="PNG")
-              for root, _, files in os.walk(res_root):
-                  for fn in files:
-                      if fn in ("ic_launcher.webp", "ic_launcher_round.webp", "ic_launcher_foreground.webp"):
-                          try:
-                              os.remove(os.path.join(root, fn))
-                          except OSError:
-                              pass
-          PY
+          python3 make_safe_icons.py
 
       - name: Provision Capacitor Cordova plugin gradle files
         env:
