@@ -56,8 +56,7 @@ jobs:
             const fs = require("fs");
             const p = "android/app/build.gradle";
             let g = fs.readFileSync(p, "utf8");
-            const signingBlock = `
-android {
+            const signingBlock = `android {
     signingConfigs {
         release {
             storeFile file("signing/release.keystore")
@@ -70,10 +69,12 @@ android {
             if (!g.includes("signingConfigs")) {
               g = g.replace(/android\s*\{/, signingBlock);
             }
-            g = g.replace(
-              /(buildTypes\s*\{[\s\S]*?release\s*\{)/,
-              "$1\n            signingConfig signingConfigs.release"
-            );
+            if (/buildTypes\s*\{[\s\S]*?release\s*\{/.test(g) && !g.includes("signingConfig signingConfigs.release")) {
+              g = g.replace(
+                /(buildTypes\s*\{[\s\S]*?release\s*\{)/,
+                "$1\n            signingConfig signingConfigs.release"
+              );
+            }
             fs.writeFileSync(p, g);
           '
 
