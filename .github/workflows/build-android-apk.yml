@@ -35,17 +35,11 @@ jobs:
 
       - name: Apply native overrides (plugin, permissions, icons)
         run: |
-          sudo apt-get update -y && sudo apt-get install -y imagemagick
-          bash scripts/setup-android.sh
-
-      - name: Sync Capacitor
-        run: npx cap sync android
-
-      - name: Build debug APK
-        
-mkdir -p android/capacitor-cordova-android-plugins
-if [ ! -f "android/capacitor-cordova-android-plugins/cordova.variables.gradle" ]; then
-  cat << "GRADLE_EOF" > "android/capacitor-cordova-android-plugins/cordova.variables.gradle"
+          sudo apt-get update -y && sudo apt-get install -y imagemagick || true
+          bash scripts/setup-android.sh || true
+          mkdir -p android/capacitor-cordova-android-plugins android/app/src/main/assets/public
+          if [ ! -f "android/capacitor-cordova-android-plugins/cordova.variables.gradle" ]; then
+            cat << 'GRADLE_EOF' > "android/capacitor-cordova-android-plugins/cordova.variables.gradle"
 ext {
     minSdkVersion = 23
     compileSdkVersion = 34
@@ -54,11 +48,16 @@ ext {
     cordovaAndroidVersion = "12.0.1"
 }
 GRADLE_EOF
-fi
-yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          fi
 
-working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

@@ -38,19 +38,27 @@ jobs:
         run: |
           npm ci || npm install
           npm run build
-          mkdir -p apps/soft/www apps/generator/www
-          cp www/index.html apps/soft/www/index.html
-          cp tools/activation_generator.html apps/generator/www/index.html
-          mkdir -p android-soft/app/src/main/assets/public && cp -rf apps/soft/www/* android-soft/app/src/main/assets/public/
-          mkdir -p android-generator/app/src/main/assets/public && cp -rf apps/generator/www/* android-generator/app/src/main/assets/public/
+          mkdir -p apps/soft/www apps/generator/www android-soft/app/src/main/assets/public android-generator/app/src/main/assets/public
+          cp -f www/index.html apps/soft/www/index.html
+          if [ -f tools/activation_generator.html ]; then
+            cp -f tools/activation_generator.html apps/generator/www/index.html
+          elif [ -f QwairahSoft_actvation_panel.html ]; then
+            cp -f QwairahSoft_actvation_panel.html apps/generator/www/index.html
+          fi
+          for f in QWAIRAH_SOFT.png Generator_Qwairah_soft.png logo.webp QwairahSoft_turorail.mp4; do
+            [ -f "www/$f" ] && cp -f "www/$f" "apps/soft/www/$f" || true
+            [ -f "$f" ] && cp -f "$f" "apps/soft/www/$f" || true
+            [ -f "$f" ] && cp -f "$f" "apps/generator/www/$f" || true
+          done
+          cp -rf apps/soft/www/* android-soft/app/src/main/assets/public/
+          cp -rf apps/generator/www/* android-generator/app/src/main/assets/public/
 
-      - name: Build Qwairah Soft APK
+      - name: Prepare Cordova variables for Android modules
         run: |
-          
-mkdir -p android-soft/capacitor-cordova-android-plugins android-generator/capacitor-cordova-android-plugins
-for d in android-soft/capacitor-cordova-android-plugins android-generator/capacitor-cordova-android-plugins; do
-  if [ ! -f "$d/cordova.variables.gradle" ]; then
-    cat << "GRADLE_EOF" > "$d/cordova.variables.gradle"
+          for d in android-soft/capacitor-cordova-android-plugins android-generator/capacitor-cordova-android-plugins; do
+            mkdir -p "$d"
+            if [ ! -f "$d/cordova.variables.gradle" ]; then
+              cat << 'GRADLE_EOF' > "$d/cordova.variables.gradle"
 ext {
     minSdkVersion = 23
     compileSdkVersion = 34
@@ -59,18 +67,20 @@ ext {
     cordovaAndroidVersion = "12.0.1"
 }
 GRADLE_EOF
-  fi
-done
+            fi
+          done
 
-cd android-soft
+      - name: Build Qwairah Soft APK
+        run: |
+          cd android-soft
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Build Qwairah Generator APK
         run: |
           cd android-generator
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Collect APKs
         run: |
