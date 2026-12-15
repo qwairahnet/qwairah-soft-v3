@@ -36,9 +36,11 @@ jobs:
           npx cap sync android
           cd android && ./gradlew assembleDebug
 
-      # 2) بناء تطبيق مولد قويره سوفت المستقل
+      # 2) بناء تطبيق مولد قويره سوفت المستقل (مع خلفية Generator_Qwairah_soft.png)
       - name: Build Generator APK
         run: |
+          cp -f generator_app/index.html generator_apk_build/www/index.html
+          cp -f generator_app/Generator_Qwairah_soft.png generator_apk_build/www/Generator_Qwairah_soft.png
           cd generator_apk_build
           npm install
           npx cap add android
