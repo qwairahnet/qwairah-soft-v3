@@ -141,8 +141,7 @@ public class QwairahNativePlugin extends Plugin {
                 it.putExtra(Intent.EXTRA_STREAM, u);
                 it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             } else { it.setType("text/plain"); }
-            String first = call.getString("pkg", "com.whatsapp");
-            String[] pk = first.equals("com.whatsapp.w4b") ? new String[]{"com.whatsapp.w4b", "com.whatsapp"} : new String[]{"com.whatsapp", "com.whatsapp.w4b"};
+            String[] pk = new String[]{"com.whatsapp", "com.whatsapp.w4b"};
             for (String pkg : pk) {
                 try {
                     it.setPackage(pkg);

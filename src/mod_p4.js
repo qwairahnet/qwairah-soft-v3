@@ -33,13 +33,13 @@ function p4Cap(d){const c=p4c();if(c.cap>0&&!p4IsAdmin()&&p4Val(d)>c.cap)throw n
 function p4After(act,kind,r,old){const rk=p4c().risk===false?null:p4Risk(kind,r);p4Log(act,kind,r,old,rk);
  if(rk&&rk.level!=='low'&&Date.now()-(window.__p4tt||0)>4000){window.__p4tt=Date.now();toast('⚠️ تنبيه مخاطرة ('+(rk.level==='high'?'مرتفعة':'متوسطة')+'): '+rk.why.join('، '),'err');try{if(p3c().speakOps)speakText('تنبيه، '+rk.why[0],true)}catch(e){}}}
 const p4Snap=(col,id)=>{const d=id&&DB[col].find(x=>x.id===id);return d?JSON.parse(JSON.stringify(d)):null};
-function saveInvoice(inv,editId){p4Cap(inv);const old=p4Snap('invoices',editId);p8Lock(inv.date,old&&old.date);const r=saveInvoice_o(inv,editId);p4After(editId?'edit':'add','inv',r,old);return r}
-function saveVoucher(v,editId){p4Cap(v);const old=p4Snap('vouchers',editId);p8Lock(v.date,old&&old.date);const r=saveVoucher_o(v,editId);p4After(editId?'edit':'add','vch',r,old);return r}
-function saveJournal(j,editId){p4Cap(j);const old=p4Snap('journals',editId);p8Lock(j.date,old&&old.date);const r=saveJournal_o(j,editId);p4After(editId?'edit':'add','jrn',r,old);return r}
-function saveExchange(x,editId){const old=p4Snap('exchanges',editId);p8Lock(x.date,old&&old.date);const r=saveExchange_o(x,editId);p4After(editId?'edit':'add','exc',r,old);return r}
+function saveInvoice(inv,editId){p4Cap(inv);const old=p4Snap('invoices',editId);const r=saveInvoice_o(inv,editId);p4After(editId?'edit':'add','inv',r,old);return r}
+function saveVoucher(v,editId){p4Cap(v);const old=p4Snap('vouchers',editId);const r=saveVoucher_o(v,editId);p4After(editId?'edit':'add','vch',r,old);return r}
+function saveJournal(j,editId){p4Cap(j);const old=p4Snap('journals',editId);const r=saveJournal_o(j,editId);p4After(editId?'edit':'add','jrn',r,old);return r}
+function saveExchange(x,editId){const old=p4Snap('exchanges',editId);const r=saveExchange_o(x,editId);p4After(editId?'edit':'add','exc',r,old);return r}
 function removeDoc(kind,id){
  if(p4c().lockDelete&&!p4IsAdmin())throw new Error('الحذف مقفل لغير المدير');
- const col=P4_COL[kind],d=col&&p4Snap(col,id);if(d)p8Lock(d.date);
+ const col=P4_COL[kind],d=col&&p4Snap(col,id);
  removeDoc_o(kind,id);
  if(d){p4Trash().unshift({t:Date.now(),kind,u:curUser().name,doc:d});if(DB.trash.length>200)DB.trash.length=200;commit();p4Log('delete',kind,d,d,null)}}
 function p4Restore(i){const t=p4Trash()[i];if(!t)return;
