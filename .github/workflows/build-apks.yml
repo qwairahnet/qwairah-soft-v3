@@ -1,0 +1,69 @@
+name: Build Qwairah Soft & Generator APKs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Accept Android SDK Licenses
+        run: |
+          if [ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+          elif [ -d "$ANDROID_HOME/cmdline-tools/16.0/bin" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+          fi
+
+      - name: Install npm dependencies and build web
+        run: |
+          npm ci || npm install
+          npm run build
+          mkdir -p apps/soft/www apps/generator/www
+          cp www/index.html apps/soft/www/index.html
+          cp tools/activation_generator.html apps/generator/www/index.html
+          cp apps/soft/www/index.html android-soft/app/src/main/assets/public/index.html
+          cp apps/generator/www/index.html android-generator/app/src/main/assets/public/index.html
+
+      - name: Build Qwairah Soft APK
+        run: |
+          cd android-soft
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Build Qwairah Generator APK
+        run: |
+          cd android-generator
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Collect APKs
+        run: |
+          mkdir -p apks
+          cp android-soft/app/build/outputs/apk/debug/app-debug.apk apks/QwairahSoft-debug.apk
+          cp android-generator/app/build/outputs/apk/debug/app-debug.apk apks/QwairahGenerator-debug.apk
+
+      - name: Upload APKs Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qwairah-apks
+          path: apks/*.apk

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">قويره سوفت</string>
+    <string name="title_activity_main">قويره سوفت</string>
+    <string name="package_name">com.qwairah.soft</string>
+    <string name="custom_url_scheme">com.qwairah.soft</string>
+</resources>

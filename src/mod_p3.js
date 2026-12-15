@@ -144,7 +144,6 @@ async function p3SendAuto(accId,title,detail,doc,opt={}){
   if(ch==='sms'&&c.smsDirect&&isNative&&await p3SmsDirect(a.phone,text)){toast('أُرسلت الرسالة النصية إلى '+a.name,'ok');return true}
   if(!doc||mode==='text_only'||ch==='sms'){openChannel(ch,a.phone,text);return true}
   if(ch==='wa'){return await waDirect(a.phone,text,doc,mode)}
-  if(ch==='tg'){return await tgDirect(a.phone,text,doc,mode)}
   const r=await shareNoticeAttachment(mode,accId,text,doc);
   if(r==='saved'&&ch==='wa'&&(mode==='img_text'||mode==='pdf_text'))openChannel('wa',a.phone,text);
   return true;
