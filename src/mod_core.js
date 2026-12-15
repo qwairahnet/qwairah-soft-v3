@@ -111,9 +111,9 @@ const outTools=getDoc=>`<button class="tb" onclick="outDoc(${getDoc},'pdf')">�
 function normPhone(p){let s=fixNum(p).replace(/[^\d+]/g,'');if(s.startsWith('00'))s='+'+s.slice(2);if(!s.startsWith('+')){if(/^7\d{8}$/.test(s))s='+967'+s;else if(s.startsWith('0'))s='+967'+s.slice(1)}return s}
 function openChannel(ch,phone,text){
  const p=normPhone(phone),dg=p.replace(/\D/g,'');
- if(ch==='wa')openExternal(`https://wa.me/${dg}?text=${encodeURIComponent(text)}`);
+ if(ch==='wa')openExternal(typeof p8WaUrl==='function'?p8WaUrl(dg,text):`https://wa.me/${dg}?text=${encodeURIComponent(text)}`);
  else if(ch==='sms')openExternal(`sms:${p}?body=${encodeURIComponent(text)}`);
- else{copyText(text);toast('تم نسخ الرسالة — الصقها في محادثة تيليجرام','ok');openExternal(`https://t.me/+${dg}`)}
+ else{copyText(text);toast('تم نسخ الرسالة — الصقها في محادثة تيليجرام','ok');openExternal(isNative?`tg://resolve?phone=${dg}&text=${encodeURIComponent(text)}`:`https://t.me/+${dg}`)}
 }
 async function shareNoticeAttachment(mode,accId,text,doc){
  const d=typeof doc==='function'?doc():doc;
@@ -204,14 +204,14 @@ async function waDirect(phone,text,docFn,mode){
   else{blob=await canvasBlob(await bodyToCanvas(docBody(d)),'png');fn=safeName(d.title)+'.png'}}}catch(e){blob=null}
  if(isNative){
   try{let b64='';if(blob){b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(blob)})}
-   await nat('QwairahNative','sendWhatsApp',{phone:dg,text,base64:b64,mime,name:fn||'x.png'});return true}catch(e){}
+   await nat('QwairahNative','sendWhatsApp',{phone:dg,text,base64:b64,mime,name:fn||'x.png',pkg:(typeof p8WaApp==='function'&&p8WaApp()==='w4b')?'com.whatsapp.w4b':'com.whatsapp'});return true}catch(e){}
   openChannel('wa',phone,text);return true;
  }
  if(blob&&(DB.settings.p7||{}).webShare){try{await deliverFile(blob,fn,{title:fn,text,share:true});return true}catch(e){if(isCancel(e))return false}}
  if(blob&&typeof p7c==='function'&&p7c().webMode==='share'&&navigator.canShare){try{const f=new File([blob],fn,{type:mime});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text});return true}}catch(e){if(isCancel(e))return false}}
  if(blob&&mime==='application/pdf'){try{browserDownload(blob,fn);toast('نُزّل ملف PDF — أرفقه في المحادثة المفتوحة','ok')}catch(e){}}
  else if(blob&&navigator.clipboard&&window.ClipboardItem){try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('نُسخت الصورة — الصقها في المحادثة','ok')}catch(e){}}
- const url=`https://wa.me/${dg}?text=${encodeURIComponent(text)}`;
+ const url=typeof p8WaUrl==='function'?p8WaUrl(dg,text):`https://wa.me/${dg}?text=${encodeURIComponent(text)}`;
  const w=openExternal(url);
  if(!w){modal({title:'💬 واتساب',body:'<div class="note">المتصفح منع الفتح التلقائي. اضغط الزر لفتح محادثة العميل.</div>',buttons:[{label:'💬 فتح محادثة واتساب',cls:'btn green',fn:()=>{openExternal(url)}},{label:'إغلاق',cls:'btn'}]})}
  return true;
