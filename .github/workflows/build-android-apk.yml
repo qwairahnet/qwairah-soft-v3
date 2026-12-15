@@ -39,6 +39,7 @@ jobs:
           npm ci || npm install
           npm run build
           mkdir -p apps/soft/www apps/generator/www
+          mkdir -p android-soft/app/src/main/assets/public android-generator/app/src/main/assets/public
           cp www/index.html apps/soft/www/index.html
           cp tools/activation_generator.html apps/generator/www/index.html
           cp apps/soft/www/index.html android-soft/app/src/main/assets/public/index.html
