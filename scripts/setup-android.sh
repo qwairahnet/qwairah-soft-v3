@@ -41,3 +41,26 @@ fi
 # اسم التطبيق
 sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">قويره سوفت</string>#; s#<string name="title_activity_main">[^<]*</string>#<string name="title_activity_main">قويره سوفت</string>#' "$A/app/src/main/res/values/strings.xml" || true
 echo "تم تجهيز مشروع أندرويد."
+
+# Widen Android compatibility (minSdk 22 + armeabi-v7a & arm64-v8a ABIs)
+if [ -f "$A/variables.gradle" ]; then
+  sed -i -E "s/(minSdkVersion[[:space:]]*=[[:space:]]*)[0-9]+/\122/" "$A/variables.gradle"
+fi
+
+if [ -f "$A/app/build.gradle" ]; then
+  python3 - "$A/app/build.gradle" <<'GRADLE_PY'
+import sys, re
+gp = sys.argv[1]
+g = open(gp, encoding="utf-8").read()
+g = re.sub(r"(minSdkVersion\s+)[0-9]+", r"\g<1>22", g)
+if "abiFilters" not in g:
+    ndk_block = '        ndk {\n            abiFilters "armeabi-v7a", "arm64-v8a"\n        }\n'
+    g = re.sub(
+        r"(defaultConfig\s*\{[\s\S]*?versionName\s+[^\n]+\n)",
+        r"\1" + ndk_block,
+        g,
+        count=1
+    )
+open(gp, "w", encoding="utf-8").write(g)
+GRADLE_PY
+fi
