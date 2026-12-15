@@ -48,7 +48,7 @@ if [ -f "$A/variables.gradle" ]; then
 fi
 
 if [ -f "$A/app/build.gradle" ]; then
-  python3 - "$A/app/build.gradle" <<'PY'
+  python3 - "$A/app/build.gradle" <<'GRADLE_PY'
 import sys, re
 gp = sys.argv[1]
 g = open(gp, encoding="utf-8").read()
@@ -61,5 +61,5 @@ if "abiFilters" not in g:
         count=1
     )
 open(gp, "w", encoding="utf-8").write(g)
-PY
+GRADLE_PY
 fi
