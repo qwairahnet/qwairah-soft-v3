@@ -206,7 +206,7 @@ function backupDb(){
  if(!requirePerm('backup'))return;
  const blob=new Blob([JSON.stringify({format:'QWAIRAH_SOFT_DB',version:3,exportedAt:today()+' '+nowTime(),db:JSON.parse(dbPayload())})],{type:'application/octet-stream'});
  const em=DB.settings.backup.gmail;
- const r=await p8SaveBackup2(blob,backupName(),{title:'نسخة احتياطية قـويــره سوفت',text:`نسخة احتياطية — ${DB.settings.personal.name} — ${today()} ${nowTime()}${em?'\nالإيميل المحدد: '+em:''}`,share:false});
+ (async () => { const r=await p8SaveBackup2(blob,backupName(),{title:'نسخة احتياطية قـويــره سوفت',text:`نسخة احتياطية — ${DB.settings.personal.name} — ${today()} ${nowTime()}${em?'\nالإيميل المحدد: '+em:''}`,share:false}); })();
  if(r!=='cancel'&&r!=='fail'){DB.meta.lastBackup=today()+' '+nowTime();commit();if(DB.settings.backup.notifyAdd)toast(isNative?'اختر Gmail أو Drive أو أي تطبيق لحفظ النسخة':'تم حفظ ملف النسخة الاحتياطية','ok')}
 }
 function openGmailBackup(){

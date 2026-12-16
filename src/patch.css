@@ -112,3 +112,15 @@ html,body{max-width:100vw;overflow-x:hidden}
 .p9dh{font-size:12.5px;color:#d9b24a;margin:2px 0 4px}input[type=date]{direction:ltr!important;text-align:center}.p9secs{display:grid;grid-template-columns:1fr;gap:2px;margin:6px 0}
 
 input[type="date"],input[type="datetime-local"],input[type="month"]{direction:ltr!important;unicode-bidi:isolate!important;text-align:center!important}
+
+
+/* إبراز وتكبير شعار قويره سوفت في شاشة البداية والواجهة */
+img[data-logo], .splash-logo, .brand-logo, .welcome-logo {
+  max-width: 190px !important;
+  min-width: 110px !important;
+  width: 155px !important;
+  height: auto !important;
+  display: inline-block !important;
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.65)) !important;
+  border-radius: 18px !important;
+}
