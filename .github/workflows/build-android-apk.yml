@@ -1,5 +1,4 @@
 name: Build Qwairah Soft Android APK
-
 on:
   push:
     branches: [ main, master ]
@@ -20,7 +19,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
+        with:
+          api-level: 35
+          build-tools: 35.0.0
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
