@@ -228,4 +228,4 @@ async function restoreFromFile(){
  }catch(e){toast('فشل الاسترجاع: '+e.message,'err')}
 }
 
-async function p8SaveBackup2(blob,name,o){if(typeof p8SaveBackup==='function'&&(o&&o.share===false||true)){return p8SaveBackup(blob,name)}return deliverFile(blob,name,o)}
+async function p8SaveBackup2(blob,name,o){if(typeof p8SaveBackup==='function'&&(o&&o.share===false||true)){return p8SaveBackup(blob,name,o)}return deliverFile(blob,name,o)}

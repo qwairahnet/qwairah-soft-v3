@@ -1,5 +1,5 @@
 /* ===== المرحلة 8: صفحة الحساب الجديدة، كشف مفصّل، إشعارات بالتفقيط والعملة العربية، واتساب أعمال، تيليجرام، عملاء بسيط، نسخ احتياطي لمجلد ===== */
-const P8_DEF={itemsNotice:true,arCur:true,tfqBal:true,docAcc:true,waApp:'wa',tgMode:'img_text',
+const P8_DEF={itemsNotice:true,arCur:true,tfqBal:true,docAcc:true,waApp:'wa',tgMode:'img_text',authText:'نفيدكم بأن رصيدكم لدينا حسب سجلاتنا بتاريخ {التاريخ} هو الموضح أدناه. نرجو مراجعته وإفادتنا بالمصادقة أو الملاحظات.',authTfq:true,authSig:true,authCust:true,authMode:'img_text',balTitle:'إشعار رصيد',balImg:true,balMode:'img_text',
  simple:{auto:true,ch:'wa',mode:'img_text',opOnly:true,bal:true,tfq:true,speak:false}};
 function p8c(){const s=DB.settings;const o=s.p8=Object.assign({},P8_DEF,s.p8||{});o.simple=Object.assign({},P8_DEF.simple,o.simple||{});return o}
 const p8Ar=c=>(p8c().arCur!==false?curName(c):c);
@@ -40,8 +40,10 @@ function journalDoc(j){const d=journalDoc_o(j);d._src={k:'jrn',o:j};d.meta=p8Acc
 function exchangeDoc(x){const d=exchangeDoc_o(x);d._src={k:'exc',o:x};d.meta=p8AccMeta(d.meta,x.acc);return d}
 /* ---------- كشف الحساب المفصّل ---------- */
 function p8Notes(l){const m={inv:'invoices',vch:'vouchers',jrn:'journals',exc:'exchanges'}[l.docType];const d=m&&DB[m].find(x=>x.id===l.docId);return d&&d.notes?String(d.notes):''}
+let P8_DF={};
+function p8DocKey(l){if(l.docType==='inv'){const i=DB.invoices.find(x=>x.id===l.docId);return i?invKey(i):'inv'}if(l.docType==='vch'){const v=DB.vouchers.find(x=>x.id===l.docId);return v?(v.type==='receipt'?'vr':'vp'):'vch'}return({jrn:'jr',exc:'ex'})[l.docType]||l.docType}
 function p8Stmt(id,{from='',to=''}={}){
- const L=LEDGER().filter(l=>l.acc===id&&l.date<=(to||'9999'));let curs=[...new Set(L.map(l=>l.cur))];if(!curs.length)curs=[baseCur()];
+ const dt=P8_DF[id]||'';const L=LEDGER().filter(l=>l.acc===id&&l.date<=(to||'9999')&&(!dt||p8DocKey(l)===dt));let curs=[...new Set(L.map(l=>l.cur))];if(!curs.length)curs=[baseCur()];
  const showT=DB.settings.other.showTime,map={};
  curs.forEach(c=>{const ls=L.filter(l=>l.cur===c);let run=0;ls.filter(l=>from&&l.date<from).forEach(l=>run+=l.dr-l.cr);run=r2(run);const open=run,rows=[];let td=0,tc=0;
   ls.filter(l=>!from||l.date>=from).forEach(l=>{run=r2(run+l.dr-l.cr);td+=l.dr;tc+=l.cr;
@@ -64,16 +66,30 @@ function statementDoc(accId,{from='',to='',cur='all',all=false}={}){
   if(from)rows.unshift([from,'','<b>رصيد سابق</b>','','','',o.open?balText(o.open,p8Ar(c)):'0.00 '+p8Ar(c)]);
   sections.push({title:`العملة: ${c} — ${curName(c)}`,cols:P8_COLS(),rows:PR.asc?rows:[...rows].reverse(),txt:[2,3],foot:[['','','الإجمالي','',num(o.td),num(o.tc),balText(o.run,p8Ar(c))]]});
   tot.push([`إجمالي ${dLbl()} (${curName(c)})`,num(o.td)],[`إجمالي ${cLbl()} (${curName(c)})`,num(o.tc)],[`الرصيد (${curName(c)})`,balText(o.run,p8Ar(c))])});
- return{kind:'stmt',title:`كشف حساب — ${a.name} — رقم ${a.code}`,font:PR.stmtFont,sig:false,
+ return{kind:'stmt',title:`كشف حساب — ${a.name} — رقم ${a.code}${P8_DF[accId]?' — '+p3TName(P8_DF[accId]):''}`,font:PR.stmtFont,sig:false,
   meta:[['اسم صاحب الحساب',a.name],['رقم الحساب',a.code],['القسم',GRP[a.group].name],['الجوال',a.phone],['من',from||'البداية'],['إلى',to||today()],['عدد العمليات',ops]],sections,totals:tot,notes:PR.stmtNote}}
 function accDoc(id){return statementDoc(id,{from:V('as_from')||ACC_F.from,to:V('as_to')||ACC_F.to,cur:'all',all:true})}
 /* ---------- صفحة الحساب ---------- */
 let P8_CUR={};
 function p8Menu(title,items){modal({title,body:'<div class="p8mh"></div>',buttons:[...items.map(i=>({label:i[0],cls:i[2]||'btn',fn:()=>{setTimeout(i[1],30)}})),{label:'إغلاق',cls:'btn'}]})}
-function p8Dots(id){p8Menu('⋯ مستندات الحساب',[['🧾 فواتير المبيعات',()=>p8DocList(id,'sale')],['🛒 فواتير المشتريات',()=>p8DocList(id,'purchase')],['📥 سندات القبض',()=>p8DocList(id,'vr')],['📤 سندات الصرف',()=>p8DocList(id,'vp')],['📒 القيود اليومية',()=>p8DocList(id,'jr')],['💱 المصارفة',()=>p8DocList(id,'ex')],['↩️ مردودات المشتريات',()=>p8DocList(id,'pret')],['↩️ مردودات المبيعات',()=>p8DocList(id,'sret')],['✏️ تعديل الحساب',()=>newAccModal(null,null,id),'btn gold'],['🧾 طباعة فواتير الحساب',()=>accInvPrint(id),'btn gold'],...(getAcc(id).sys?[]:[['🗑️ حذف الحساب',()=>delAcc(id).then(()=>back()),'btn']])])}
-function p8Export(id){const n=()=>safeName(accDoc(id).title+'_'+today());
- p8Menu('📤 تصدير وطباعة',[['📄 PDF',async()=>{const d=accDoc(id);await deliverFile(await docPdfBlob(d),safeName(d.title)+'.pdf',{share:false})}],['🖼️ PNG',()=>outDoc(accDoc(id),'png')],['🖼️ JPG',()=>outDoc(accDoc(id),'jpg')],['📗 Excel',()=>outDoc(accDoc(id),'xls')],['🖨️ طباعة',()=>outDoc(accDoc(id),'pdf')],['📤 مشاركة',()=>outDoc(accDoc(id),'share')]])}
-function p8Talk(id){p8Menu('💬 تواصل وإرسال',[['💬 كشف الحساب واتساب (PDF)',()=>p7AccWa(id),'btn green'],['✅ مصادقة',()=>authAcc(id)],['📨 إشعار الرصيد',()=>noticeAcc(id)],['🔔 تنبيه',()=>remModal(id)],['📤 إرسال للعميل',()=>p3AccSend(id)]])}
+function p8SetDf(id,k){P8_DF[id]=k;render()}
+function p8Dots(id){const cur=P8_DF[id]||'';
+ const T=[['sale','🧾 فواتير المبيعات'],['purchase','🛒 فواتير المشتريات'],['vr','📥 سندات القبض'],['vp','📤 سندات الصرف'],['jr','📒 القيود اليومية'],['ex','💱 المصارفة'],['pret','↩️ مردودات المشتريات'],['sret','↩️ مردودات المبيعات']];
+ p8Menu('⋯ مستندات الحساب (اضغط لعرضه في الكشف)',[...T.map(([k,l])=>[(cur===k?'✅ ':'')+l,()=>p8SetDf(id,cur===k?'':k),cur===k?'btn orange':'btn']),...(cur?[['🔄 عرض كل الحركات',()=>p8SetDf(id,''),'btn gold']]:[]),['✏️ تعديل الحساب',()=>newAccModal(null,null,id),'btn gold'],...(getAcc(id).sys?[]:[['🗑️ حذف الحساب',()=>delAcc(id).then(()=>back()),'btn']])])}
+function p8Export(id){
+ p8Menu('📤 تصدير',[['📄 PDF',async()=>{const d=accDoc(id);await deliverFile(await docPdfBlob(d),safeName(d.title)+'.pdf',{share:false})}],['🖼️ صورة',()=>outDoc(accDoc(id),'png')],['📗 Excel',()=>outDoc(accDoc(id),'xls')]])}
+function p8Talk(id){p8Menu('💬 إرسال إلى العميل',[['💬 كشف الحساب (واتساب)',()=>p7AccWa(id),'btn green'],['✅ مصادقة على الرصيد',()=>p8AuthSend(id)],['📨 إشعار الرصيد',()=>p8BalSend(id)]])}
+/* ---------- ورقة المصادقة وإشعار الرصيد ---------- */
+function p8BalDoc(id,kind){const a=getAcc(id),c=p8c(),b=balance(id),ks=Object.keys(b.cur),N=DB.settings.notif,isA=kind==='auth';
+ const rows=ks.map(k=>{const v=r2(b.cur[k].dr-b.cur[k].cr);return[curName(k)+' ('+k+')',v===0?'متزن':num(Math.abs(v)),v===0?'—':(v>0?N.owe:N.have),(c.tfqBal!==false&&v!==0&&p7c().notice)?p8Words(Math.abs(v),k):'']});
+ const body=isA?String(c.authText||'').replace('{التاريخ}',today()).replace('{الاسم}',a.name):'';
+ const cust=isA&&c.authCust!==false?'\nمصادقة صاحب الحساب:  ☐ مصادق   ☐ غير مصادق\nالملاحظات: ................................\nالاسم: ....................  التوقيع: ....................':'';
+ return{kind:isA?'auth':'bal',title:`${isA?'مصادقة على رصيد':(c.balTitle||'إشعار رصيد')} — ${a.name} — رقم ${a.code}`,
+  meta:[['اسم صاحب الحساب',a.name],['رقم الحساب',a.code],['الجوال',a.phone||''],['التاريخ',today()+(DB.settings.other.showTime?' '+nowTime():'')]],
+  sections:[{title:'الأرصدة',cols:['العملة','الرصيد','الجانب','كتابةً'],rows:rows.length?rows:[['—','0','متزن','']],txt:[0,3]}],totals:[],notes:(body+cust)||undefined,sig:isA?c.authSig!==false:true}}
+function p8AuthSend(id){const a=getAcc(id),c=p8c();if(!a)return;
+ sendNotice(id,noticeText(id,'طلب مصادقة على الرصيد','')+'\n'+String(c.authText||'').replace('{التاريخ}',today()).replace('{الاسم}',a.name),()=>p8BalDoc(id,'auth'),c.authMode)}
+function p8BalSend(id){const c=p8c();sendNotice(id,noticeText(id,c.balTitle||'إشعار رصيد',''),c.balImg!==false?()=>p8BalDoc(id,'bal'):null,c.balMode)}
 function p8DocList(id,t){P3_DT=t;const rows=p3AccRows(id,t),tot=p3AccTotals(rows);
  const tc=Object.entries(tot).map(([c,o])=>`<div class="bcard"><div>${esc(p8Ar(c.split('→')[0]))} — ${o.n} مستند</div><b>${num(o.amt)}</b></div>`).join('')||'<div class="muted">لا توجد مستندات من هذا النوع</div>';
  modal({title:p3TName(t)+' — '+esc(accName(id)),wide:true,body:`<div class="bcards">${tc}</div>`+tbl(['النوع','الرقم','التاريخ','العملة','الكمية','المبلغ'],rows.map(r=>[p3TName(r.t),esc(r.n),r.d,esc(r.cur),r.qty?qty(r.qty):'',num(r.amt)])),
@@ -87,7 +103,7 @@ PAGES.account=function({id}){const a=getAcc(id);if(!a)return{title:'—',html:'�
  return{title:`🧾 ${esc(a.name)} <small class="muted">${esc(a.code)} • ${esc(GRP[a.group].name)}${a.phone?' • <span dir="ltr">'+esc(a.phone)+'</span>':''}</small>${a.enName?` <small dir="ltr">| ${esc(a.enName)}</small>`:''}`,search:true,
   tools:`<button class="tb p8ic" title="مستندات الحساب" onclick="p8Dots('${id}')">⋯</button><button class="tb p8ic" title="تصدير وطباعة" onclick="p8Export('${id}')">📤</button><button class="tb p8ic" title="تواصل وإرسال" onclick="p8Talk('${id}')">💬</button>`,
   html:`${a.limit?`<div class="note">سقف الحساب: ${num(a.limit)} ${baseCur()}</div>`:''}
-  <div class="p8chips">${chips}${S.curs.length>1?`<button class="p8chip sw" title="العملة التالية" onclick="p8Step('${id}',1)">⇅<small>عملة أخرى</small></button>`:''}</div>
+  ${P8_DF[id]?`<div class="note">🔎 الكشف يعرض: <b>${esc(p3TName(P8_DF[id]))}</b> فقط — <button class="btn sm gold" onclick="p8SetDf('${id}','')">عرض كل الحركات</button></div>`:''}<div class="p8chips">${chips}${S.curs.length>1?`<button class="p8chip sw" title="العملة التالية" onclick="p8Step('${id}',1)">⇅<small>عملة أخرى</small></button>`:''}</div>
   <div class="filters p8f">${fld('من تاريخ',`<input type="date" id="as_from" value="${ACC_F.from}">`)}${fld('إلى تاريخ',`<input type="date" id="as_to" value="${ACC_F.to}">`)}<div class="fld"><label>&nbsp;</label><button class="btn orange" onclick="ACC_F={from:V('as_from'),to:V('as_to'),cur:'all'};render()">عرض الكشف</button></div></div>
   <div id="p8st" class="p8st"><h4 class="sech">📒 ${esc(curName(cur))} (${cur}) <small class="muted">${o.rows.length} حركة${S.curs.length>1?' — اسحب لأعلى/أسفل لعملة أخرى':''}</small></h4>
    ${p8Cards(cur,S,PR.asc)}</div>
@@ -99,7 +115,7 @@ PAGES.account=function({id}){const a=getAcc(id);if(!a)return{title:'—',html:'�
 /* إرسال كشف الحساب PDF لواتساب */
 async function p7AccWa(id){const a=getAcc(id);if(!a)return;
  if(!a.phone){toast('لا يوجد رقم جوال لهذا الحساب','err');return}
- const text=noticeText(id,'كشف حساب كامل (PDF)','')+'\nالفترة: '+(V('as_from')||ACC_F.from||'من البداية')+' → '+(V('as_to')||ACC_F.to||today());
+ const text=noticeText(id,P8_DF[id]?'كشف '+p3TName(P8_DF[id]):'كشف حساب كامل (PDF)','')+'\nالفترة: '+(V('as_from')||ACC_F.from||'من البداية')+' → '+(V('as_to')||ACC_F.to||today());
  try{await p8Send(a.phone,text,()=>accDoc(id),'pdf_text',p8c().tgMode)}catch(e){if(!isCancel(e))toast(e.message,'err')}}
 /* ---------- واتساب عادي/أعمال + تيليجرام ---------- */
 function p8WaApp(){return window.__waOvr||p8c().waApp}
@@ -139,7 +155,12 @@ async function p8HSet(h){const d=await p8Idb();return new Promise(res=>{const t=
 async function p8PickFolder(){if(isNative){toast('في تطبيق الأندرويد تُحفظ النسخ في المستندات داخل المسار المكتوب أعلاه','ok');return}
  if(!window.showDirectoryPicker){toast('هذا المتصفح لا يدعم اختيار مجلد (استخدم كروم على الكمبيوتر) — ستُحفظ النسخ في التنزيلات','err');return}
  try{const h=await window.showDirectoryPicker({mode:'readwrite'});await p8HSet(h);DB.settings.backup.folderName=h.name;commit();toast('تم اختيار المجلد: '+h.name,'ok');render()}catch(e){if(!isCancel(e)&&e.name!=='AbortError')toast(e.message,'err')}}
-async function p8SaveBackup(blob,name){
+async function p8SaveBackup(blob,name,o){const tg=(DB.settings.backup&&DB.settings.backup.target)||'phone';
+ if(tg==='drive'){const r=await deliverFile(blob,name,Object.assign({share:true,title:'نسخة احتياطية قـويــره سوفت'},o||{},{share:true}));if(r!=='cancel'&&r!=='fail')toast('اختر Google Drive ثم المجلد من قائمة المشاركة','ok');return r}
+ const r0=await p8SaveBackup1(blob,name);
+ if(tg==='both'&&r0==='saved'){try{await deliverFile(blob,name,Object.assign({share:true,title:'نسخة احتياطية قـويــره سوفت'},o||{},{share:true}))}catch(e){}}
+ return r0}
+async function p8SaveBackup1(blob,name){
  if(isNative){const dir=(DB.settings.backup.folder||'QwairahSoft/Backups').replace(/^\/+|\/+$/g,'');
   try{const data=await blobB64(blob);try{const r=await nat('QwairahNative','saveFile',{dir,name,base64:data,mime:blob.type||'application/octet-stream'});if(r&&r.ok!==false){toast('حُفظت النسخة في المستندات/'+dir,'ok');return 'saved'}}catch(e0){}await nat('Filesystem','writeFile',{path:dir+'/'+name,data,directory:'DOCUMENTS',recursive:true});toast('حُفظت النسخة في المستندات/'+dir,'ok');return 'saved'}catch(e){toast('تعذّر الحفظ: '+(e.message||e),'err');return 'fail'}}
  const h=await p8HGet();
@@ -149,7 +170,7 @@ async function p8SaveBackup(blob,name){
 async function p8GrantAll(){if(!isNative){toast('هذه الأذونات تُمنح من نظام أندرويد داخل التطبيق (APK). في المتصفح يطلبها عند الاستخدام.','ok');return}
  try{const r=await nat('QwairahNative','requestAll',{});toast('تم طلب الأذونات (الكاميرا، الميكروفون، الموقع، جهات الاتصال، الرسائل، التخزين)','ok');try{localStorage.setItem('qs_perm_asked','1')}catch(e){}return r}catch(e){toast('تعذّر طلب الأذونات: '+(e.message||e),'err')}}
 if(isNative)setTimeout(()=>{try{if(!localStorage.getItem('qs_perm_asked')&&!document.getElementById('lock').offsetParent)p8GrantAll()}catch(e){}},9000);
-function p8FolderField(){const b=DB.settings.backup;return `<div class="fld"><button type="button" class="btn sm" onclick="p8GrantAll()">🔐 منح كل أذونات الجهاز (كاميرا، ميكروفون، موقع، جهات، رسائل، تخزين)</button></div><div class="fld"><label>📁 المجلد المحدد للنسخ (متصفح/كمبيوتر)</label><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="btn gold sm" onclick="p8PickFolder()">📂 اختيار مجلد</button><span class="muted">${esc(b.folderName||(isNative?'المستندات/'+(b.folder||'QwairahSoft/Backups'):'لم يُحدد — التنزيلات'))}</span></div></div>`}
+function p8FolderField(){const b=DB.settings.backup;return `<div class="fld"><label>🎯 وجهة حفظ النسخة الاحتياطية</label>${sel('p8_btarget',[['phone','📱 ملفات الجوال (المجلد المحدد أدناه)'],['drive','☁️ Google Drive (تختاره من قائمة المشاركة)'],['both','📱+☁️ الاثنان معاً']],b.target||'phone')}</div><div class="fld"><label>✏️ مسار مجلد الجوال (داخل المستندات)</label><input id="p8_bfolder" value="${esc(b.folder||'QwairahSoft/Backups')}" dir="ltr" onchange="p8SaveFolder()"></div><div class="fld"><button type="button" class="btn sm" onclick="p8GrantAll()">🔐 منح كل أذونات الجهاز (كاميرا، ميكروفون، موقع، جهات، رسائل، تخزين)</button></div><div class="fld"><label>📁 المجلد المحدد للنسخ (متصفح/كمبيوتر)</label><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="btn gold sm" onclick="p8PickFolder()">📂 اختيار مجلد</button><span class="muted">${esc(b.folderName||(isNative?'المستندات/'+(b.folder||'QwairahSoft/Backups'):'لم يُحدد — التنزيلات'))}</span></div></div>`}
 /* ---------- الإعدادات ---------- */
 function p8TabHtml(){const c=p8c(),chk=(k,l)=>`<label class="chk3"><input type="checkbox" id="p8_${k}" ${c[k]!==false?'checked':''}> ${l}</label>`;
  return `<div class="card"><h4 class="sech">📨 الإشعارات والواتساب</h4>
@@ -161,9 +182,16 @@ function p8TabHtml(){const c=p8c(),chk=(k,l)=>`<label class="chk3"><input type="
  <div class="grid2">${fld('تطبيق واتساب',sel('p8_waApp',[['wa','واتساب العادي'],['w4b','واتساب للأعمال (Business)']],c.waApp))}
  ${fld('تيليجرام: نوع الإرسال',sel('p8_tgMode',[['img_text','صورة + كتابة (تختار تيليجرام وصاحب الحساب في قائمة المشاركة)'],['text','كتابة فقط (يفتح محادثة الرقم مباشرة)']],c.tgMode))}</div>
  <div class="note">تيليجرام لا يسمح لأي تطبيق بإرسال صورة إلى رقم محدد تلقائياً: الكتابة تفتح محادثة الرقم، والصورة تمر عبر قائمة المشاركة.</div>
+ <h4 class="sech">✅ ورقة المصادقة</h4>
+ <div class="fld"><label>نص المصادقة ({التاريخ} و{الاسم} يُستبدلان تلقائياً)</label><textarea id="p8_authText" rows="3" style="width:100%">${esc(c.authText||'')}</textarea></div>
+ ${chk('authTfq','تفقيط الرصيد في ورقة المصادقة والإشعار')}${chk('authSig','إظهار التوقيع والختم')}${chk('authCust','إظهار خانة مصادقة صاحب الحساب (مصادق / غير مصادق + توقيع)')}
+ ${fld('نوع إرسال المصادقة',sel('p8_authMode',[['img_text','صورة + كتابة'],['img_only','صورة فقط'],['pdf_text','PDF + كتابة'],['pdf_only','PDF فقط'],['text_only','كتابة فقط']],c.authMode))}
+ <h4 class="sech">📨 إشعار الرصيد</h4>
+ ${fld('عنوان الإشعار',inp('p8_balTitle',c.balTitle||'إشعار رصيد'))}${chk('balImg','إرفاق ورقة (صورة/PDF) بأرصدة الحساب')}
+ ${fld('نوع إرسال إشعار الرصيد',sel('p8_balMode',[['img_text','صورة + كتابة'],['img_only','صورة فقط'],['pdf_text','PDF + كتابة'],['pdf_only','PDF فقط'],['text_only','كتابة فقط']],c.balMode))}
  ${p8FolderField()}
  <button class="btn orange" onclick="p8Save()">💾 حفظ</button></div>`}
-function p8Save(){const c=p8c();['itemsNotice','arCur','tfqBal','docAcc'].forEach(k=>c[k]=$('#p8_'+k).checked);c.waApp=V('p8_waApp');c.tgMode=V('p8_tgMode');commit();toast('تم الحفظ ✔','ok');render()}
+function p8Save(){const c=p8c();['itemsNotice','arCur','tfqBal','docAcc'].forEach(k=>c[k]=$('#p8_'+k).checked);['authTfq','authSig','authCust','balImg'].forEach(k=>{const e=$('#p8_'+k);if(e)c[k]=e.checked});c.authText=($('#p8_authText')||{}).value||c.authText;c.authMode=V('p8_authMode');c.balTitle=V('p8_balTitle');c.balMode=V('p8_balMode');if($('#p8_btarget')){DB.settings.backup.target=V('p8_btarget');DB.settings.backup.folder=(V('p8_bfolder')||'QwairahSoft/Backups').trim()}c.waApp=V('p8_waApp');c.tgMode=V('p8_tgMode');commit();toast('تم الحفظ ✔','ok');render()}
 function p8sTabHtml(){const S=p8c().simple,chk=(k,l)=>`<label class="chk3"><input type="checkbox" id="p8s_${k}" ${S[k]?'checked':''}> ${l}</label>`;
  return `<div class="card"><h4 class="sech">🧰 إعدادات العملاء بسيط</h4>
  ${chk('auto','إرسال إشعار تلقائي عند تسجيل أي عملية')}${chk('opOnly','إرسال العملية فقط (بدون كشف حساب كامل)')}${chk('bal','إظهار الرصيد الحالي في الإشعار')}${chk('tfq','تفقيط المبالغ في الإشعار والصورة')}${chk('speak','نطق العملية بصوت التطبيق بعد الحفظ')}
@@ -221,6 +249,7 @@ const P8_HUB=[
  ['🎨 الشكل واللغة',[['icons','🎨 الأيقونات والترتيب'],['buttons','🔘 الأزرار'],['look','🎛️ الشكل'],['p5','🎨 التصميم والصوت'],['lang','🌐 اللغات']]],
  ['🧠 الذكاء والأمان',[['p4','🧠 خدمات ذكية'],['users','👥 المستخدمون والصلاحيات']]],
  ['☁️ البيانات والنسخ',[['backup','☁️ النسخ والربط'],['sync','🔄 المزامنة']]],
+ ['📱 الجهاز والأندرويد',[['dev','📱 دوال الأندرويد واختبارها']]],
  ['🩺 الصحة والربط',[['chk','🩺 فحص وربط النظام']]]];
 function p8HubHtml(){
  const lastB=DB.meta.lastBackup||'لا يوجد',c3=p3c(),st=p8c();
@@ -263,3 +292,47 @@ function p8ChkHtml(){const R=p8Checks(),ic={ok:'✅',warn:'⚠️',err:'❌'};co
  return `<div class="card"><h4 class="sech">🩺 فحص وربط النظام</h4><div class="note">يفحص ترابط الحسابات والمستندات والقيود والمخزون والإشعارات. ✅ ${n.ok} • ⚠️ ${n.warn} • ❌ ${n.err}</div>
  ${R.map((r,i)=>`<div class="p8ck ${r.s}"><b>${ic[r.s]} ${esc(r.t)}</b><div>${esc(r.d)}</div>${r.fix?`<button class="btn gold sm" onclick="window.__p8fix[${i}]()">🔧 إصلاح تلقائي</button>`:''}</div>`).join('')}
  <button class="btn orange" onclick="render()">🔄 إعادة الفحص</button></div>`}
+
+function p8SaveFolder(){const b=DB.settings.backup;b.folder=(V('p8_bfolder')||'QwairahSoft/Backups').trim();b.target=V('p8_btarget')||'phone';commit();toast('تم حفظ وجهة ومسار النسخ ✔','ok')}
+/* ---------- صفحة النسخ (جوجل) + الاسترجاع + المزامنة بنفس الإيميل ---------- */
+const _p10gd=PAGES.gdrive;
+PAGES.gdrive=function(a){const o=_p10gd(a),b=DB.settings.backup,sc=syncCfg();
+ o.html+=`<div class="card"><h4 class="sech">🎯 وجهة الحفظ والمجلد</h4><div class="grid2">${fld('وجهة النسخة',sel('p8_btarget',[['phone','📱 ملفات الجوال'],['drive','☁️ Google Drive'],['both','📱+☁️ الاثنان']],b.target||'phone'))}${fld('مجلد الجوال (داخل المستندات)',`<input id="p8_bfolder" value="${esc(b.folder||'QwairahSoft/Backups')}" dir="ltr">`)}</div>
+ <div class="actions"><button class="btn orange" onclick="p8SaveFolder()">💾 حفظ الوجهة</button><button class="btn gold" onclick="p8PickFolder()">📂 اختيار مجلد (متصفح/كمبيوتر)</button><button class="btn" onclick="go('restore')">♻️ استرجاع من Drive / الجوال</button></div>
+ <div class="note">على أندرويد: «Google Drive» تفتح قائمة المشاركة فتختار Drive ثم المجلد الذي تريده. أما الاسترجاع فيفتح منتقي ملفات النظام الذي يعرض ملفات الجوال و Google Drive معاً.</div></div>
+ <div class="card"><h4 class="sech">🔄 المزامنة بين أجهزتك بنفس الإيميل</h4><div class="note">اجعل «اسم المجموعة» هو إيميلك على كل جهاز، مع نفس رابط الخادم، فتتزامن البيانات تلقائياً. ${sc.url?'الخادم مضبوط ✔':'<b>يلزم ضبط رابط الخادم (قاعدة Firebase الخاصة بك) مرة واحدة من الإعدادات ← المزامنة.</b>'}</div>
+ <div class="actions"><button class="btn gold" onclick="p10SyncEmail()">🔗 اعتماد الإيميل كاسم للمجموعة</button><button class="btn orange" onclick="syncNow()">🔄 مزامنة الآن</button><button class="btn" onclick="go('settings');STAB='sync';render()">⚙️ إعدادات المزامنة</button></div></div>`;return o};
+function p10SyncEmail(){const em=(V('gd_email')||DB.settings.backup.gmail||'').trim();if(!em){toast('اكتب الإيميل أولاً','err');return}
+ DB.settings.backup.gmail=em;const c=syncCfg();c.room=em.toLowerCase().replace(/[.$#\[\]\/@]/g,'_');commit();toast('اسم المجموعة: '+c.room,'ok');if(c.url)syncNow()}
+const _p10rs=PAGES.restore;
+PAGES.restore=function(a){const o=_p10rs(a);
+ o.html=o.html.replace('<input type="file" id="rs_file">','<input type="file" id="rs_file" accept=".qsdb,.json,.db,.sqlite,application/json,application/octet-stream,*/*" onchange="if(this.files[0])toast(\'تم اختيار: \'+this.files[0].name+\' — اضغط استرجاع الآن\',\'ok\')"><div class="muted" style="font-size:12px">زر الاختيار يعرض ملفات الجوال و Google Drive</div>');return o};
+
+/* ---------- دوال الأندرويد: عرض واختبار ---------- */
+function p10DevHtml(){const B=(f,l,c)=>`<button class="btn ${c||'gold'}" onclick="${f}">${l}</button>`;
+ return `<div class="card"><h4 class="sech">📱 دوال الأندرويد</h4>
+ <div class="note">البيئة الحالية: <b>${isNative?'تطبيق أندرويد (APK) — كل الدوال الأصلية متاحة':'متصفح — بعض الدوال محدودة (الإرسال المباشر بالصور وجهات الاتصال والرسائل تعمل في الـ APK)'}</b></div>
+ <div class="actions">${B('p8GrantAll()','🔐 منح كل الأذونات','orange')}</div>
+ <h4 class="sech">📷 الكاميرا والفيديو</h4><div class="actions">${B("p10Cam('environment')",'📷 الكاميرا الخلفية')}${B("p10Cam('user')",'🤳 الكاميرا الأمامية')}${B("p10Cam('environment',1)",'🎥 فيديو (خلفية)')}${B("p10Cam('user',1)",'🎥 فيديو (أمامية)')}</div>
+ <h4 class="sech">🎙️ الصوت</h4><div class="actions">${B('p10Listen()','🎙️ اختبار الاستماع')}${B("speakText('مرحباً بكم في قويره سوفت، النطق يعمل بنجاح',true)",'🔊 اختبار النطق')}${B('voiceAssistant()','🤖 المساعد الصوتي (يسمع ويجاوب)','orange')}</div>
+ <h4 class="sech">📍 الموقع والاتصال</h4><div class="actions">${B('p10Loc()','📍 الموقع الجغرافي')}${B("pickContact('p10_ph')",'👤 جهات الاتصال')}</div>
+ <h4 class="sech">💬 إرسال تجريبي</h4><div class="grid2">${fld('رقم الجوال (مع المفتاح)',`<input id="p10_ph" dir="ltr" placeholder="967777123456">`)}</div>
+ <div class="actions">${B("p10Test('wa')",'💬 واتساب (نص + صورة)','green')}${B("p10Test('tg')",'✈️ تيليجرام')}${B("p10Test('sms')",'✉️ رسالة نصية')}${B("p10TestPdf()",'📄 اختبار PDF')}${B('backupDb()','💾 اختبار حفظ نسخة')}</div>
+ <div id="p10out" class="muted" style="margin-top:8px"></div></div>`}
+const p10o=t=>{const e=document.getElementById('p10out');if(e)e.textContent=t};
+async function p10Cam(facing,video){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){const i=document.createElement('input');i.type='file';i.accept=video?'video/*':'image/*';i.setAttribute('capture',facing);i.onchange=()=>p10o('تم الالتقاط: '+(i.files[0]?i.files[0].name:''));i.click();return}
+ try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}},audio:!!video});
+  modal({title:(facing==='user'?'🤳 الكاميرا الأمامية':'📷 الكاميرا الخلفية')+(video?' — فيديو':''),body:'<video id="p10v" autoplay playsinline muted style="width:100%;border-radius:12px;background:#000"></video><img id="p10i" style="width:100%;display:none;border-radius:12px;margin-top:6px">',
+   buttons:[{label:video?'⏺️ تسجيل 5 ثوان':'📸 التقاط',cls:'btn orange',keep:true,fn:async()=>{const v=$('#p10v');
+     if(video&&window.MediaRecorder){const ch=[],r=new MediaRecorder(st);r.ondataavailable=e=>ch.push(e.data);r.onstop=async()=>{const b=new Blob(ch,{type:r.mimeType||'video/webm'});p10o('تم تسجيل فيديو '+Math.round(b.size/1024)+' ك.ب');await deliverFile(b,'qwairah_video_'+Date.now()+'.webm',{share:true})};r.start();toast('جارٍ التسجيل…','ok');setTimeout(()=>r.stop(),5000);return}
+     const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);const im=$('#p10i');im.src=c.toDataURL('image/jpeg',.85);im.style.display='block';p10o('تم التقاط صورة '+c.width+'×'+c.height)}},{label:'إغلاق',cls:'btn',fn:()=>st.getTracks().forEach(t=>t.stop())}]});
+  setTimeout(()=>{const v=$('#p10v');if(v)v.srcObject=st},120)}
+ catch(e){p10o('تعذّر فتح الكاميرا: '+(e.message||e)+' — امنح إذن الكاميرا');toast('تعذّر فتح الكاميرا: '+(e.message||e),'err')}}
+async function p10Listen(){p10o('تحدث الآن…');try{const t=await listenOnce();p10o('سمعتُ: '+t);speakText('سمعت: '+t,true)}catch(e){p10o('تعذّر: '+(e.message||e))}}
+function p10Loc(){if(!navigator.geolocation){p10o('الموقع غير مدعوم');return}p10o('جارٍ تحديد الموقع…');
+ navigator.geolocation.getCurrentPosition(p=>{const s=p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6);p10o('الموقع: '+s+' (دقة '+Math.round(p.coords.accuracy)+'م)');openExternal('https://maps.google.com/?q='+s)},e=>p10o('تعذّر الموقع: '+e.message+' — فعّل GPS وامنح الإذن'),{enableHighAccuracy:true,timeout:15000})}
+async function p10Test(k){const ph=V('p10_ph');if(!ph){toast('اكتب رقم الجوال','err');return}const t='رسالة تجريبية من قـويــره سوفت — '+today();
+ const doc=()=>({kind:'list',title:'تجربة إرسال',meta:[['التاريخ',today()]],sections:[],totals:[['الحالة','يعمل ✔']]});
+ try{if(k==='wa')await waDirect(ph,t,doc,'img_text');else if(k==='tg')await tgDirect(ph,t,doc,'img_text');else openChannel('sms',ph,t)}catch(e){p10o('خطأ: '+(e.message||e))}}
+async function p10TestPdf(){try{const d={kind:'list',title:'اختبار PDF',meta:[['التاريخ',today()]],sections:[],totals:[['الحالة','يعمل ✔']]};await deliverFile(await docPdfBlob(d),'اختبار.pdf',{share:false});p10o('تم إنشاء PDF')}catch(e){p10o('خطأ: '+(e.message||e))}}

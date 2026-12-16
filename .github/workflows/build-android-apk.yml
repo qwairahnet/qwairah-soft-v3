@@ -1,5 +1,4 @@
 name: Build Qwairah Soft Android APK
-
 on:
   push:
     branches: [ main, master ]
@@ -21,11 +20,14 @@ jobs:
           java-version: '17'
 
       - uses: android-actions/setup-android@v4
+        with:
+          api-level: 35
+          build-tools: 35.0.0
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Build web bundle (www/index.html)
+      - name: Build web bundle
         run: npm run build
 
       - name: Add Android platform
@@ -35,7 +37,9 @@ jobs:
       - name: Apply native overrides (plugin, permissions, icons)
         run: |
           sudo apt-get update -y && sudo apt-get install -y imagemagick
-          bash scripts/setup-android.sh
+          if [ -f scripts/setup-android.sh ]; then
+            bash scripts/setup-android.sh
+          fi
 
       - name: Sync Capacitor
         run: npx cap sync android

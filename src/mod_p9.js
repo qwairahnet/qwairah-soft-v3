@@ -14,7 +14,11 @@ function p9Date(d){if(!d)return '';const f=p9c().dateFmt,m=/^(\d{4})-(\d{2})-(\d
 const p9e=s=>esc(String(s==null?'':s));
 /* حقول التاريخ: اتجاه صحيح (بدل يوم/شهر/سنة المعكوسة) + عرض التاريخ مكتوباً */
 function p9Dates(){document.querySelectorAll('input[type=date]:not([data-p9])').forEach(e=>{e.dataset.p9='1';e.setAttribute('lang','en-GB');e.setAttribute('dir','ltr');
- const h=document.createElement('div');h.className='p9dh';e.insertAdjacentElement('afterend',h);const up=()=>{h.textContent=e.value?'📅 '+p9Date(e.value).replace(/^(.+)$/,'$1'):''};e.addEventListener('input',up);e.addEventListener('change',up);up()})}
+ const w=document.createElement('span');w.className='p9dw';e.parentNode.insertBefore(w,e);w.appendChild(e);e.classList.add('p9di');
+ const v=document.createElement('span');v.className='p9dv';w.appendChild(v);
+ const h=document.createElement('div');h.className='p9dh';w.insertAdjacentElement('afterend',h);
+ const up=()=>{if(e.value){v.textContent=e.value;v.classList.remove('ph');h.textContent='📅 '+p9Date(e.value)}else{v.textContent='اختر التاريخ';v.classList.add('ph');h.textContent=''}};
+ e.addEventListener('input',up);e.addEventListener('change',up);up()})}
 try{new MutationObserver(()=>p9Dates()).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
 /* بناء البطاقة */
 function p9Hdr(T,c){const P=DB.settings.personal,ph=(P.phones&&P.phones.length?P.phones:[P.phone,P.phone2].filter(Boolean)).join(' • '),em=(P.emails&&P.emails.length?P.emails:[P.email].filter(Boolean)).join(' • ');

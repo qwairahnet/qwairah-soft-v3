@@ -935,7 +935,7 @@ PAGES.home=()=>{
  const ui=DB.settings.ui||{};
  const hidden=new Set(ui.hiddenTiles||[]);
  const order=[...(ui.tileOrder||HOME_TILE_DEFS.map(x=>x[0])),...HOME_TILE_DEFS.map(x=>x[0])].filter((v,i,a)=>a.indexOf(v)===i);
- const defsMap=Object.fromEntries(HOME_TILE_DEFS);
+ const defsMap=Object.fromEntries(HOME_TILE_DEFS.map(d=>[d[0],d]));
  const tiles=order.filter(k=>!hidden.has(k)&&defsMap[k]).map(k=>({key:k,ic:defsMap[k][1],t:defsMap[k][2],sub:defsMap[k][3],fn:tileActionFn(k)}));
  const T=(x,cls='')=>`<button class="tile ${cls}" onclick="${x.fn}"><span class="tic">${x.ic}</span><span class="tt">${x.t}</span>${x.sub?`<small>${x.sub}</small>`:''}</button>`;
  const nRem=DB.reminders.filter(r=>!r.done&&r.when<=today()+'T23:59').length;
@@ -1397,7 +1397,7 @@ PAGES.settings=()=>{
 
  if(STAB==='icons'){
   const order=[...(U.tileOrder||HOME_TILE_DEFS.map(x=>x[0])),...HOME_TILE_DEFS.map(x=>x[0])].filter((v,i,a)=>a.indexOf(v)===i);
-  const defsMap=Object.fromEntries(HOME_TILE_DEFS);
+  const defsMap=Object.fromEntries(HOME_TILE_DEFS.map(d=>[d[0],d]));
   const hiddenSet=new Set(U.hiddenTiles||[]);
   b=`<div class="card"><h4 class="sech">إعدادات الأيقونات وشريط التنقل</h4>
    <div class="grid3">

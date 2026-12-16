@@ -126,7 +126,7 @@ async function shareNoticeAttachment(mode,accId,text,doc){
  if(r==='saved'){if(msg)await copyText(msg);toast('تم حفظ الملف'+(msg?' ونسخ النص':'')+' — أرفقه في المحادثة','ok')}
  return r;
 }
-function sendNotice(accId,text,doc){
+function sendNotice(accId,text,doc,mode0){
  const a=getAcc(accId);if(!a)return;const n=DB.settings.notif;
  if(!a.phone){toast('لا يوجد رقم جوال مسجّل لهذا الحساب','err');return}
  const chans=[['wa','💬 واتساب',a.wa],['sms','✉️ رسالة نصية',a.sms],['tg','✈️ تيليجرام',a.tg]];
@@ -134,7 +134,7 @@ function sendNotice(accId,text,doc){
  modal({
   title:'📨 إرسال إشعار إلى '+esc(a.name),
   body:`<pre class="msgprev">${esc(text)}</pre>
-   <div class="fld" style="margin-top:8px"><label>نوع الإرسال</label>${sel('nd_mode',[['text_only','كتابة فقط'],['img_only','صورة فقط'],['img_text','صورة مع الكتابة'],['pdf_only','ملف PDF فقط'],['pdf_text','ملف PDF مع الكتابة']],n.sendMode==='both'?'img_text':n.sendMode)}</div>
+   <div class="fld" style="margin-top:8px"><label>نوع الإرسال</label>${sel('nd_mode',[['text_only','كتابة فقط'],['img_only','صورة فقط'],['img_text','صورة مع الكتابة'],['pdf_only','ملف PDF فقط'],['pdf_text','ملف PDF مع الكتابة']],(mode0||(n.sendMode==='both'?'img_text':n.sendMode)))}</div>
    <div class="muted" style="font-size:12.5px;margin-top:6px">الرقم: <span dir="ltr">${esc(normPhone(a.phone))}</span><br>الكتابة فقط تُرسل مباشرة إلى رقم العميل. الصورة / PDF تُرسل عبر قائمة المشاركة: اختر التطبيق ثم جهة العميل.</div>`,
   buttons:[...chans.map(([k,l,on])=>({label:l,cls:'btn '+(pref[k]&&on?'orange':'gold'),keep:true,fn:async()=>{
     const m=V('nd_mode');
