@@ -228,4 +228,20 @@ async function restoreFromFile(){
  }catch(e){toast('فشل الاسترجاع: '+e.message,'err')}
 }
 
-async function p8SaveBackup2(blob,name,o){if(typeof p8SaveBackup==='function'&&(o&&o.share===false||true)){return p8SaveBackup(blob,name)}return deliverFile(blob,name,o)}
+async function p8SaveBackup2(blob,name,o){
+  const wantShare = !(o && o.share === false);
+  if(wantShare && typeof deliverFile==='function'){
+    return deliverFile(blob, name, Object.assign({}, o, {share: true}));
+  }
+  if(typeof p8SaveBackup==='function'){
+    return p8SaveBackup(blob, name);
+  }
+  if(typeof deliverFile==='function'){
+    return deliverFile(blob, name, Object.assign({}, o, {share: wantShare}));
+  }
+  if(typeof browserDownload==='function'){
+    browserDownload(blob, name);
+    return 'downloaded';
+  }
+  return 'fail';
+}
