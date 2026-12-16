@@ -201,12 +201,15 @@ async function waDirect(phone,text,docFn,mode){
  const dg=normPhone(phone).replace(/\D/g,'');let blob=null,fn='',mime='image/png';
  try{if(docFn&&mode!=='text_only'){const d=typeof docFn==='function'?docFn():docFn;
   if(mode==='pdf_only'||mode==='pdf_text'){blob=await docPdfBlob(d);fn=safeName(d.title)+'.pdf';mime='application/pdf'}
-  else{blob=await canvasBlob(await bodyToCanvas(docBody(d)),'png');fn=safeName(d.title)+'.png'}}}catch(e){blob=null}
+  else{blob=await canvasBlob(await bodyToCanvas(docBody(d)),'png');fn=safeName(d.title)+'.png'}}}catch(e){blob=null;if(typeof toast==='function')toast('تعذّر تجهيز الصورة/الملف: '+(e&&e.message?e.message:e),'err')}
  if(isNative){
-  try{let b64='';if(blob){b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(blob)})}
-   await nat('QwairahNative','sendWhatsApp',{phone:dg,text,base64:b64,mime,name:fn||'x.png',pkg:(typeof p8WaApp==='function'&&p8WaApp()==='w4b')?'com.whatsapp.w4b':'com.whatsapp'});return true}catch(e){}
-  openChannel('wa',phone,text);return true;
- }
+  try{
+   if(docFn&&mode!=='text_only'&&!blob&&typeof toast==='function')toast('لم يتوفر ملف الصورة — سيتم فتح واتساب بالنص فقط','err');
+   let b64='';if(blob){b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(blob)})}
+   await nat('QwairahNative','sendWhatsApp',{phone:dg,text,base64:b64,mime,name:fn||'x.png',pkg:(typeof p8WaApp==='function'&&p8WaApp()==='w4b')?'com.whatsapp.w4b':'com.whatsapp'});return true
+  }catch(e){if(typeof toast==='function')toast('تعذّر إرسال المرفق لواتساب: '+(e&&e.message?e.message:e),'err')}
+   openChannel('wa',phone,text);return true;
+  }
  if(blob&&(DB.settings.p7||{}).webShare){try{await deliverFile(blob,fn,{title:fn,text,share:true});return true}catch(e){if(isCancel(e))return false}}
  if(blob&&typeof p7c==='function'&&p7c().webMode==='share'&&navigator.canShare){try{const f=new File([blob],fn,{type:mime});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text});return true}}catch(e){if(isCancel(e))return false}}
  if(blob&&mime==='application/pdf'){try{browserDownload(blob,fn);toast('نُزّل ملف PDF — أرفقه في المحادثة المفتوحة','ok')}catch(e){}}
