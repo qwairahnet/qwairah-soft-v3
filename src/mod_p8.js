@@ -136,34 +136,9 @@ function p8SimpleStmtWa(id){const p=p3sDB().parties.find(x=>x.id===id);if(!p)ret
 function p8Idb(){return new Promise((res,rej)=>{const r=indexedDB.open('qs_fs',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 async function p8HGet(){try{const d=await p8Idb();return await new Promise(res=>{const q=d.transaction('h').objectStore('h').get('bk');q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}catch(e){return null}}
 async function p8HSet(h){const d=await p8Idb();return new Promise(res=>{const t=d.transaction('h','readwrite');t.objectStore('h').put(h,'bk');t.oncomplete=()=>res()})}
-async function p8PickFolder(){
-  try{
-    window.DB = window.DB || {};
-    DB.settings = DB.settings || {};
-    DB.settings.backup = DB.settings.backup || {};
-    var b = DB.settings.backup;
-    var cur = b.folder || b.folderName || b.driveFolder || 'QwairahSoft/Backups';
-    var val = '';
-    if(typeof promptBox === 'function'){
-      val = await promptBox('تغيير اسم المجلد', 'أدخل اسم المجلد الجديد:', cur);
-    }else{
-      val = window.prompt('أدخل اسم المجلد الجديد:', cur);
-    }
-    if(val && String(val).trim()){
-      var clean = String(val).trim().replace(/^\/+|\/+$/g, '');
-      b.folder = clean;
-      b.folderName = clean;
-      if(!b.driveFolder || b.driveFolder === 'QwairahSoft_Backup') b.driveFolder = clean;
-      var gdInp = document.getElementById('gd_folder');
-      if(gdInp) gdInp.value = clean;
-      if(typeof commit === 'function') commit();
-      if(typeof toast === 'function') toast('تم تحديث اسم المجلد إلى: ' + clean, 'ok');
-    }
-  }catch(e){
-    if(typeof toast === 'function') toast('تعذر تحديث المجلد', 'err');
-  }
-}
-
+async function p8PickFolder(){if(isNative){toast('في تطبيق الأندرويد تُحفظ النسخ في المستندات داخل المسار المكتوب أعلاه','ok');return}
+ if(!window.showDirectoryPicker){toast('هذا المتصفح لا يدعم اختيار مجلد (استخدم كروم على الكمبيوتر) — ستُحفظ النسخ في التنزيلات','err');return}
+ try{const h=await window.showDirectoryPicker({mode:'readwrite'});await p8HSet(h);DB.settings.backup.folderName=h.name;commit();toast('تم اختيار المجلد: '+h.name,'ok');render()}catch(e){if(!isCancel(e)&&e.name!=='AbortError')toast(e.message,'err')}}
 async function p8SaveBackup(blob,name){
  if(isNative){const dir=(DB.settings.backup.folder||'QwairahSoft/Backups').replace(/^\/+|\/+$/g,'');
   try{const data=await blobB64(blob);try{const r=await nat('QwairahNative','saveFile',{dir,name,base64:data,mime:blob.type||'application/octet-stream'});if(r&&r.ok!==false){toast('حُفظت النسخة في المستندات/'+dir,'ok');return 'saved'}}catch(e0){}await nat('Filesystem','writeFile',{path:dir+'/'+name,data,directory:'DOCUMENTS',recursive:true});toast('حُفظت النسخة في المستندات/'+dir,'ok');return 'saved'}catch(e){toast('تعذّر الحفظ: '+(e.message||e),'err');return 'fail'}}
