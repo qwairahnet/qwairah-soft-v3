@@ -1706,6 +1706,54 @@ const dbPayload=(includeSnap=true)=>{
  if(!includeSnap)copy.meta.lastSnap='';
  return JSON.stringify(copy,null,2);
 };
+
+async function qChooseBackupFolder(targetInputId){
+  const cur = (document.getElementById(targetInputId) && document.getElementById(targetInputId).value) ||
+              (DB && DB.settings && DB.settings.backup && (targetInputId === 'gd_folder' ? DB.settings.backup.driveFolder : DB.settings.backup.localFolder)) ||
+              'QwairahSoft_Backup';
+  let nextName = '';
+  if(typeof promptBox === 'function'){
+    nextName = await promptBox('تغيير اسم المجلد', 'أدخل اسم المجلد المطلوب:', cur);
+  }else{
+    nextName = window.prompt('أدخل اسم المجلد المطلوب:', cur);
+  }
+  if(nextName && nextName.trim()){
+    const clean = nextName.trim();
+    const inpEl = document.getElementById(targetInputId);
+    if(inpEl){
+      inpEl.value = clean;
+      inpEl.dispatchEvent(new Event('input', {bubbles:true}));
+      inpEl.dispatchEvent(new Event('change', {bubbles:true}));
+    }
+    DB.settings = DB.settings || {};
+    DB.settings.backup = DB.settings.backup || {};
+    if(targetInputId === 'gd_folder') DB.settings.backup.driveFolder = clean;
+    else DB.settings.backup.localFolder = clean;
+    if(typeof commit === 'function') commit();
+    if(typeof toast === 'function') toast('تم تحديث اسم المجلد إلى: ' + clean, 'ok');
+  }
+}
+function qOpenDriveForBackupOrRestore(mode){
+  const folder = (document.getElementById('gd_folder') && document.getElementById('gd_folder').value.trim()) ||
+                 (DB && DB.settings && DB.settings.backup && DB.settings.backup.driveFolder) ||
+                 'QwairahSoft_Backup';
+  if(typeof toast === 'function'){
+    toast(mode === 'restore'
+      ? 'افتح Google Drive واختر ملف النسخة (.qsdb) ثم اضغط استرجاع نسخة'
+      : 'مجلد Google Drive المحدد: ' + folder + ' — ارفع ملف النسخة داخله', 'ok');
+  }
+  const url = 'https://drive.google.com/drive/my-drive';
+  try{
+    if(typeof isNative !== 'undefined' && isNative){
+      window.location.href = 'intent://drive.google.com/drive/my-drive#Intent;scheme=https;package=com.google.android.apps.docs;end';
+      setTimeout(()=>{ if(typeof openExternal==='function') openExternal(url); else window.open(url,'_blank'); }, 650);
+      return;
+    }
+  }catch(_){}
+  if(typeof openExternal === 'function') openExternal(url);
+  else window.open(url, '_blank');
+}
+
 function backupDb(){
  const blob=new Blob([dbPayload()],{type:'application/json;charset=utf-8'});
  const fn=`qwairah_soft_${today()}_${nowTime().replace(':','-')}.json`;

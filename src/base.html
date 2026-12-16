@@ -200,6 +200,14 @@ input[type="date"][data-empty="1"]::before{
   pointer-events:none;
 }
 
+
+input[type="date"],input[type="datetime-local"],input[type="month"]{
+  direction:ltr!important;
+  unicode-bidi:isolate!important;
+  text-align:center!important;
+  font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif!important;
+}
+
 </style>
 
 <style id="qw-v3-enhancements">
@@ -819,8 +827,7 @@ function docBody(d){
  return `<div class="pdoc ${shapeCls}" style="font-size:${fs}px">${PR.topLines?`<div style="height:${PR.topLines*7}mm"></div>`:''}${head}<div class="ptitle">${esc(d.title)}</div>${d.stamp&&PR.eInvoice?`<div style="text-align:center"><span class="estamp">فاتورة إلكترونية • ${esc(d.stamp)}</span></div>`:''}<div class="pmeta">${meta}</div>${secs}${tot}${d.words?`<div class="pwords">${esc(d.words)}</div>`:''}${d.notes?`<div class="pnote">${esc(d.notes)}</div>`:''}${d.image?`<div class="pimg"><img src="${d.image}"></div>`:''}${sig}<div class="pfoot">${esc(P.name)} — ${esc(P.programmer||'المهندس والمبرمج المحاسبي / محمد عبدالله عبدالله علي قويره')} • طُبع بتاريخ ${today()} ${nowTime()}</div></div>`}
 const docPage=(bodies)=>`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>قـويــره سوفت</title><style>${PRINT_CSS}</style></head><body>${[].concat(bodies).map((b,i,a)=>b+(i<a.length-1?'<div class="pbreak"></div>':'')).join('')}
 <script>
-(function(){
-  function enhanceDateInputs(root){
+(function(){ /* removed old date overlay */ if(false){ function enhanceDateInputs(root){
     const list = (root || document).querySelectorAll('input[type="date"]');
     list.forEach(inp => {
       inp.setAttribute('lang', 'en-US');
@@ -850,6 +857,48 @@ const docPage=(bodies)=>`<!doctype html><html lang="ar" dir="rtl"><head><meta ch
   };
   document.addEventListener('DOMContentLoaded', () => enhanceDateInputs(document));
   setInterval(() => enhanceDateInputs(document), 700);
+})();
+</script>
+
+
+<script>
+(function(){
+  function fixDateFields(root){
+    const els = (root || document).querySelectorAll('input[type="date"]');
+    els.forEach(el => {
+      el.setAttribute('lang', 'en-US');
+      el.setAttribute('dir', 'ltr');
+      if(!el.getAttribute('placeholder')) el.setAttribute('placeholder', 'حدد التاريخ');
+      if(!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'حدد التاريخ');
+      // إذا كان الحقل فارغاً في فلاتر "من" و"إلى" أضف تلميحاً واضحاً بجانب/داخل العنوان دون تشويه الحقل
+      const wrap = el.closest('.fld');
+      if(wrap){
+        const lbl = wrap.querySelector('label');
+        if(lbl && !lbl.dataset.dateHint && (lbl.textContent.trim() === 'من' || lbl.textContent.trim() === 'إلى' || lbl.textContent.includes('تاريخ'))){
+          lbl.dataset.dateHint = '1';
+          if(!el.value){
+            const span = document.createElement('span');
+            span.className = 'q-pick-hint';
+            span.style.cssText = 'font-size:11px;color:#fbbf24;margin-right:6px;font-weight:normal;';
+            span.textContent = '(حدد التاريخ)';
+            lbl.appendChild(span);
+          }
+        }
+      }
+      el.addEventListener('change', () => {
+        const w = el.closest('.fld');
+        const hnt = w && w.querySelector('.q-pick-hint');
+        if(hnt && el.value) hnt.style.display = 'none';
+      });
+    });
+  }
+  const prevFix = window.fixLang;
+  window.fixLang = function(root){
+    if(typeof prevFix === 'function') prevFix(root);
+    fixDateFields(root);
+  };
+  document.addEventListener('DOMContentLoaded', () => fixDateFields(document));
+  setInterval(() => fixDateFields(document), 900);
 })();
 </script>
 
@@ -2024,6 +2073,54 @@ const dbPayload=(includeSnap=true)=>{
  if(!includeSnap)copy.meta.lastSnap='';
  return JSON.stringify(copy,null,2);
 };
+
+async function qChooseBackupFolder(targetInputId){
+  const cur = (document.getElementById(targetInputId) && document.getElementById(targetInputId).value) ||
+              (DB && DB.settings && DB.settings.backup && (targetInputId === 'gd_folder' ? DB.settings.backup.driveFolder : DB.settings.backup.localFolder)) ||
+              'QwairahSoft_Backup';
+  let nextName = '';
+  if(typeof promptBox === 'function'){
+    nextName = await promptBox('تغيير اسم المجلد', 'أدخل اسم المجلد المطلوب:', cur);
+  }else{
+    nextName = window.prompt('أدخل اسم المجلد المطلوب:', cur);
+  }
+  if(nextName && nextName.trim()){
+    const clean = nextName.trim();
+    const inpEl = document.getElementById(targetInputId);
+    if(inpEl){
+      inpEl.value = clean;
+      inpEl.dispatchEvent(new Event('input', {bubbles:true}));
+      inpEl.dispatchEvent(new Event('change', {bubbles:true}));
+    }
+    DB.settings = DB.settings || {};
+    DB.settings.backup = DB.settings.backup || {};
+    if(targetInputId === 'gd_folder') DB.settings.backup.driveFolder = clean;
+    else DB.settings.backup.localFolder = clean;
+    if(typeof commit === 'function') commit();
+    if(typeof toast === 'function') toast('تم تحديث اسم المجلد إلى: ' + clean, 'ok');
+  }
+}
+function qOpenDriveForBackupOrRestore(mode){
+  const folder = (document.getElementById('gd_folder') && document.getElementById('gd_folder').value.trim()) ||
+                 (DB && DB.settings && DB.settings.backup && DB.settings.backup.driveFolder) ||
+                 'QwairahSoft_Backup';
+  if(typeof toast === 'function'){
+    toast(mode === 'restore'
+      ? 'افتح Google Drive واختر ملف النسخة (.qsdb) ثم اضغط استرجاع نسخة'
+      : 'مجلد Google Drive المحدد: ' + folder + ' — ارفع ملف النسخة داخله', 'ok');
+  }
+  const url = 'https://drive.google.com/drive/my-drive';
+  try{
+    if(typeof isNative !== 'undefined' && isNative){
+      window.location.href = 'intent://drive.google.com/drive/my-drive#Intent;scheme=https;package=com.google.android.apps.docs;end';
+      setTimeout(()=>{ if(typeof openExternal==='function') openExternal(url); else window.open(url,'_blank'); }, 650);
+      return;
+    }
+  }catch(_){}
+  if(typeof openExternal === 'function') openExternal(url);
+  else window.open(url, '_blank');
+}
+
 function backupDb(){
  const blob=new Blob([dbPayload()],{type:'application/json;charset=utf-8'});
  const fn=`qwairah_soft_${today()}_${nowTime().replace(':','-')}.json`;

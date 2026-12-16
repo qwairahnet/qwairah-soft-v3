@@ -154,11 +154,59 @@ function importForeignDb(buf){
 
 /* ---------- النسخ الاحتياطي ---------- */
 const backupName=()=>`QwairahSoft_${today()}_${nowTime().replace(':','-')}.qsdb`;
-async function backupDb(){
+async 
+async function qChooseBackupFolder(targetInputId){
+  const cur = (document.getElementById(targetInputId) && document.getElementById(targetInputId).value) ||
+              (DB && DB.settings && DB.settings.backup && (targetInputId === 'gd_folder' ? DB.settings.backup.driveFolder : DB.settings.backup.localFolder)) ||
+              'QwairahSoft_Backup';
+  let nextName = '';
+  if(typeof promptBox === 'function'){
+    nextName = await promptBox('تغيير اسم المجلد', 'أدخل اسم المجلد المطلوب:', cur);
+  }else{
+    nextName = window.prompt('أدخل اسم المجلد المطلوب:', cur);
+  }
+  if(nextName && nextName.trim()){
+    const clean = nextName.trim();
+    const inpEl = document.getElementById(targetInputId);
+    if(inpEl){
+      inpEl.value = clean;
+      inpEl.dispatchEvent(new Event('input', {bubbles:true}));
+      inpEl.dispatchEvent(new Event('change', {bubbles:true}));
+    }
+    DB.settings = DB.settings || {};
+    DB.settings.backup = DB.settings.backup || {};
+    if(targetInputId === 'gd_folder') DB.settings.backup.driveFolder = clean;
+    else DB.settings.backup.localFolder = clean;
+    if(typeof commit === 'function') commit();
+    if(typeof toast === 'function') toast('تم تحديث اسم المجلد إلى: ' + clean, 'ok');
+  }
+}
+function qOpenDriveForBackupOrRestore(mode){
+  const folder = (document.getElementById('gd_folder') && document.getElementById('gd_folder').value.trim()) ||
+                 (DB && DB.settings && DB.settings.backup && DB.settings.backup.driveFolder) ||
+                 'QwairahSoft_Backup';
+  if(typeof toast === 'function'){
+    toast(mode === 'restore'
+      ? 'افتح Google Drive واختر ملف النسخة (.qsdb) ثم اضغط استرجاع نسخة'
+      : 'مجلد Google Drive المحدد: ' + folder + ' — ارفع ملف النسخة داخله', 'ok');
+  }
+  const url = 'https://drive.google.com/drive/my-drive';
+  try{
+    if(typeof isNative !== 'undefined' && isNative){
+      window.location.href = 'intent://drive.google.com/drive/my-drive#Intent;scheme=https;package=com.google.android.apps.docs;end';
+      setTimeout(()=>{ if(typeof openExternal==='function') openExternal(url); else window.open(url,'_blank'); }, 650);
+      return;
+    }
+  }catch(_){}
+  if(typeof openExternal === 'function') openExternal(url);
+  else window.open(url, '_blank');
+}
+
+function backupDb(){
  if(!requirePerm('backup'))return;
  const blob=new Blob([JSON.stringify({format:'QWAIRAH_SOFT_DB',version:3,exportedAt:today()+' '+nowTime(),db:JSON.parse(dbPayload())})],{type:'application/octet-stream'});
  const em=DB.settings.backup.gmail;
- const r=await p8SaveBackup2(blob,backupName(),{title:'نسخة احتياطية قـويــره سوفت',text:`نسخة احتياطية — ${DB.settings.personal.name} — ${today()} ${nowTime()}${em?'\nالإيميل المحدد: '+em:''}`,share:isNative});
+ const r=await p8SaveBackup2(blob,backupName(),{title:'نسخة احتياطية قـويــره سوفت',text:`نسخة احتياطية — ${DB.settings.personal.name} — ${today()} ${nowTime()}${em?'\nالإيميل المحدد: '+em:''}`,share:false});
  if(r!=='cancel'&&r!=='fail'){DB.meta.lastBackup=today()+' '+nowTime();commit();if(DB.settings.backup.notifyAdd)toast(isNative?'اختر Gmail أو Drive أو أي تطبيق لحفظ النسخة':'تم حفظ ملف النسخة الاحتياطية','ok')}
 }
 function openGmailBackup(){
@@ -242,7 +290,7 @@ async function restoreFromFile(){
 async function p8SaveBackup2(blob,name,o){
   const wantShare = !(o && o.share === false);
   if(wantShare && typeof deliverFile==='function'){
-    return deliverFile(blob, name, Object.assign({}, o, {share: true}));
+    return deliverFile(blob, name, Object.assign({}, o, {share: false}));
   }
   if(typeof p8SaveBackup==='function'){
     return p8SaveBackup(blob, name);
