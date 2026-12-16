@@ -139,7 +139,7 @@ function p3Channels(a){const n=DB.settings.notif,c=p3c();if(c.autoCh==='wa'&&a.p
 async function p3SmsDirect(phone,text){try{await nat('QwairahNative','sendSms',{phone:normPhone(phone),text});return true}catch(e){return false}}
 async function p3SendAuto(accId,title,detail,doc,opt={}){
  const a=getAcc(accId);if(!a||!a.phone){if(!opt.quiet)toast('لا يوجد رقم جوال لهذا الحساب','err');return false}
- const c=p3c(),text=noticeText(accId,title,detail||''),ch=(opt.ch||p3Channels(a))[0],mode=opt.mode||c.autoMode;
+ const c=p3c(),text=noticeText(accId,title,detail||''),ch=(opt.ch||p3Channels(a))[0],mode=opt.mode||p9Mode(doc)||c.autoMode;const doc0=doc;if(doc0)doc=()=>p9Doc(typeof doc0==='function'?doc0():doc0,accId);
  try{
   if(ch==='sms'&&c.smsDirect&&isNative&&await p3SmsDirect(a.phone,text)){toast('أُرسلت الرسالة النصية إلى '+a.name,'ok');return true}
   if(!doc||mode==='text_only'||ch==='sms'){openChannel(ch,a.phone,text);return true}

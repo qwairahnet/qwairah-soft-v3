@@ -4,7 +4,7 @@ const P8_DEF={itemsNotice:true,arCur:true,tfqBal:true,docAcc:true,waApp:'wa',tgM
 function p8c(){const s=DB.settings;const o=s.p8=Object.assign({},P8_DEF,s.p8||{});o.simple=Object.assign({},P8_DEF.simple,o.simple||{});return o}
 const p8Ar=c=>(p8c().arCur!==false?curName(c):c);
 /* ---------- نص الإشعار ---------- */
-function p8CurRe(){const cs=(DB.currencies||[]).map(x=>x.code).filter(Boolean);return cs.length?new RegExp('(?<![A-Za-z])('+cs.join('|')+')(?![A-Za-z])','g'):null}
+function p8CurRe(){const cs=(DB.currencies||[]).map(x=>x.code).filter(Boolean);return cs.length?new RegExp('(^|[^A-Za-z])('+cs.join('|')+')(?![A-Za-z])','g'):null}
 function p8Detail(detail){
  const c=p8c(),t=p7c(),re=p8CurRe(),out=[];
  String(detail||'').split('\n').forEach(line=>{
@@ -13,7 +13,7 @@ function p8Detail(detail){
    while((m=r2.exec(line))){const v=parseFloat(m[2].replace(/,/g,''));if(v>0&&curObj(m[3].toUpperCase()))tf.push('✍️ '+(/^(المبلغ|الصافي)$/.test(m[1])?'':m[1]+' ')+'كتابةً: '+p8Words(v,m[3].toUpperCase()))}
    const r3=/(المدفوع|المتبقي)\s*:\s*([\d,]+(?:\.\d+)?)/g;
    if(!tf.length&&/(المدفوع|المتبقي)/.test(line)&&!/[A-Za-z]{3}/.test(line)){}}
-  out.push(c.arCur!==false&&re?line.replace(re,x=>curName(x)):line);tf.forEach(x=>out.push(x))});
+  out.push(c.arCur!==false&&re?line.replace(re,(m,a,b)=>a+curName(b)):line);tf.forEach(x=>out.push(x))});
  return out.join('\n')}
 function p8Words(v,code){return tafqeet(v,curName(code))}
 function p8BalBlock(accId){
@@ -34,10 +34,10 @@ function noticeText(accId,title,detail){
 function p8AccMeta(m,id,lbl){const a=getAcc(id);if(!a||p8c().docAcc===false)return m;
  const L=lbl?lbl+' ':'';m=m.filter(x=>!/^(رقم الحساب|جوال)/.test(String(x[0])));
  m.push([L+'رقم الحساب',a.code]);if(a.phone)m.push([L+'جوال الحساب',a.phone]);return m}
-function invoiceDoc(i){const d=invoiceDoc_o(i);d.meta=p8AccMeta(d.meta.filter(x=>x[0]!=='الهاتف'),i.acc);return d}
-function voucherDoc(v){const d=voucherDoc_o(v);d.meta=p8AccMeta(d.meta,v.acc);return d}
-function journalDoc(j){const d=journalDoc_o(j);d.meta=p8AccMeta(p8AccMeta(d.meta,j.from,'(مدين)'),j.to,'(دائن)');return d}
-function exchangeDoc(x){const d=exchangeDoc_o(x);d.meta=p8AccMeta(d.meta,x.acc);return d}
+function invoiceDoc(i){const d=invoiceDoc_o(i);d._src={k:'inv',o:i};d.meta=p8AccMeta(d.meta.filter(x=>x[0]!=='الهاتف'),i.acc);return d}
+function voucherDoc(v){const d=voucherDoc_o(v);d._src={k:'vch',o:v};d.meta=p8AccMeta(d.meta,v.acc);return d}
+function journalDoc(j){const d=journalDoc_o(j);d._src={k:'jrn',o:j};d.meta=p8AccMeta(p8AccMeta(d.meta,j.from,'(مدين)'),j.to,'(دائن)');return d}
+function exchangeDoc(x){const d=exchangeDoc_o(x);d._src={k:'exc',o:x};d.meta=p8AccMeta(d.meta,x.acc);return d}
 /* ---------- كشف الحساب المفصّل ---------- */
 function p8Notes(l){const m={inv:'invoices',vch:'vouchers',jrn:'journals',exc:'exchanges'}[l.docType];const d=m&&DB[m].find(x=>x.id===l.docId);return d&&d.notes?String(d.notes):''}
 function p8Stmt(id,{from='',to=''}={}){
@@ -110,6 +110,8 @@ async function tgDirect(phone,text,docFn,mode){
  const dg=normPhone(phone).replace(/\D/g,'');let blob=null,fn='',mime='image/png';
  try{if(docFn&&mode!=='text_only'){const d=typeof docFn==='function'?docFn():docFn;
   if(mode==='pdf_only'||mode==='pdf_text'){blob=await docPdfBlob(d);fn=safeName(d.title)+'.pdf';mime='application/pdf'}else{blob=await canvasBlob(await bodyToCanvas(docBody(d)),'png');fn=safeName(d.title)+'.png'}}}catch(e){blob=null}
+ if(isNative&&blob&&p8c().tgMode!=='text'){try{const b64=await blobB64(blob);await nat('QwairahNative','shareTelegram',{base64:b64,mime,name:fn,text,phone:dg});return true}catch(e){}}
+ if(isNative&&!blob){try{await copyText(text);await nat('QwairahNative','openTelegramChat',{phone:dg,text});toast('نُسخ النص — الصقه في المحادثة','ok');return true}catch(e){}}
  if(blob&&p8c().tgMode!=='text'){toast('اختر تيليجرام ثم صاحب الحساب في قائمة المشاركة','ok');const r=await deliverFile(blob,fn,{title:'تيليجرام',text,share:true});if(r==='shared'||r==='saved'||r==='cancel')return true}
  await copyText(text);toast('نُسخ نص الرسالة — الصقه في المحادثة','ok');
  openExternal(isNative?`tg://resolve?phone=${dg}&text=${encodeURIComponent(text)}`:`https://t.me/+${dg}`);return true}
@@ -139,12 +141,15 @@ async function p8PickFolder(){if(isNative){toast('في تطبيق الأندرو
  try{const h=await window.showDirectoryPicker({mode:'readwrite'});await p8HSet(h);DB.settings.backup.folderName=h.name;commit();toast('تم اختيار المجلد: '+h.name,'ok');render()}catch(e){if(!isCancel(e)&&e.name!=='AbortError')toast(e.message,'err')}}
 async function p8SaveBackup(blob,name){
  if(isNative){const dir=(DB.settings.backup.folder||'QwairahSoft/Backups').replace(/^\/+|\/+$/g,'');
-  try{const data=await blobB64(blob);await nat('Filesystem','writeFile',{path:dir+'/'+name,data,directory:'DOCUMENTS',recursive:true});toast('حُفظت النسخة في المستندات/'+dir,'ok');return 'saved'}catch(e){toast('تعذّر الحفظ: '+(e.message||e),'err');return 'fail'}}
+  try{const data=await blobB64(blob);try{const r=await nat('QwairahNative','saveFile',{dir,name,base64:data,mime:blob.type||'application/octet-stream'});if(r&&r.ok!==false){toast('حُفظت النسخة في المستندات/'+dir,'ok');return 'saved'}}catch(e0){}await nat('Filesystem','writeFile',{path:dir+'/'+name,data,directory:'DOCUMENTS',recursive:true});toast('حُفظت النسخة في المستندات/'+dir,'ok');return 'saved'}catch(e){toast('تعذّر الحفظ: '+(e.message||e),'err');return 'fail'}}
  const h=await p8HGet();
  if(h){try{let ok=(await h.queryPermission({mode:'readwrite'}))==='granted';if(!ok)ok=(await h.requestPermission({mode:'readwrite'}))==='granted';
   if(ok){const f=await h.getFileHandle(name,{create:true}),w=await f.createWritable();await w.write(blob);await w.close();toast('حُفظت النسخة مباشرة في المجلد: '+h.name,'ok');return 'saved'}}catch(e){}}
  browserDownload(blob,name);toast('حُفظت النسخة في مجلد التنزيلات. لحفظها في مجلد تختاره: الإعدادات ← النسخ الاحتياطي ← اختيار مجلد','ok');return 'saved'}
-function p8FolderField(){const b=DB.settings.backup;return `<div class="fld"><label>📁 المجلد المحدد للنسخ (متصفح/كمبيوتر)</label><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="btn gold sm" onclick="p8PickFolder()">📂 اختيار مجلد</button><span class="muted">${esc(b.folderName||(isNative?'المستندات/'+(b.folder||'QwairahSoft/Backups'):'لم يُحدد — التنزيلات'))}</span></div></div>`}
+async function p8GrantAll(){if(!isNative){toast('هذه الأذونات تُمنح من نظام أندرويد داخل التطبيق (APK). في المتصفح يطلبها عند الاستخدام.','ok');return}
+ try{const r=await nat('QwairahNative','requestAll',{});toast('تم طلب الأذونات (الكاميرا، الميكروفون، الموقع، جهات الاتصال، الرسائل، التخزين)','ok');try{localStorage.setItem('qs_perm_asked','1')}catch(e){}return r}catch(e){toast('تعذّر طلب الأذونات: '+(e.message||e),'err')}}
+if(isNative)setTimeout(()=>{try{if(!localStorage.getItem('qs_perm_asked')&&!document.getElementById('lock').offsetParent)p8GrantAll()}catch(e){}},9000);
+function p8FolderField(){const b=DB.settings.backup;return `<div class="fld"><button type="button" class="btn sm" onclick="p8GrantAll()">🔐 منح كل أذونات الجهاز (كاميرا، ميكروفون، موقع، جهات، رسائل، تخزين)</button></div><div class="fld"><label>📁 المجلد المحدد للنسخ (متصفح/كمبيوتر)</label><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="btn gold sm" onclick="p8PickFolder()">📂 اختيار مجلد</button><span class="muted">${esc(b.folderName||(isNative?'المستندات/'+(b.folder||'QwairahSoft/Backups'):'لم يُحدد — التنزيلات'))}</span></div></div>`}
 /* ---------- الإعدادات ---------- */
 function p8TabHtml(){const c=p8c(),chk=(k,l)=>`<label class="chk3"><input type="checkbox" id="p8_${k}" ${c[k]!==false?'checked':''}> ${l}</label>`;
  return `<div class="card"><h4 class="sech">📨 الإشعارات والواتساب</h4>
@@ -186,7 +191,7 @@ function p8ExDoc(x,side){const f=curName(x.fromCur),t=curName(x.toCur),rate=x.am
  <div style="display:flex;gap:12px;margin-top:14px">${p8Party(x.accTo||x.acc,'الحساب المدين (استلم '+t+')','#1b7a43',side==='to')}${same?'':p8Party(x.acc,'الحساب الدائن (سلّم '+f+')','#b3261e',side==='from')}</div>
  <div style="margin-top:12px;padding:10px;background:#faf3dc;border-radius:10px;font-size:16px;line-height:1.8">✍️ المباع: ${p8Esc(tafqeet(x.amtFrom,f))}<br>✍️ المشترى: ${p8Esc(tafqeet(x.amtTo,t))}</div>${x.notes?`<div style="font-size:16px;color:#555;margin-top:8px"><b>ملاحظات:</b> ${p8Esc(x.notes)}</div>`:''}${x.image?`<div style="text-align:center;margin-top:10px"><img src="${x.image}" style="max-width:100%;max-height:280px;border-radius:10px"></div>`:''}</div>`}}
 /* إرسال متتابع: الأول ثم نافذة للثاني (واتساب لا يفتح محادثتين معاً) */
-async function p8SendSeq(items){items=items.filter(i=>i.acc&&getAcc(i.acc)&&getAcc(i.acc).phone);
+async function p8SendSeq(items){const sk=items.filter(i=>i.acc&&getAcc(i.acc)&&!getAcc(i.acc).phone).map(i=>accName(i.acc));if(sk.length)toast('لا رقم جوال لـ: '+sk.join('، ')+' — تم تجاهله','ok');items=items.filter(i=>i.acc&&getAcc(i.acc)&&getAcc(i.acc).phone);
  const seen=new Set();items=items.filter(i=>!seen.has(i.acc)&&seen.add(i.acc));if(!items.length)return;
  const run=async k=>{const i=items[k];let hid=document.visibilityState==='hidden';
   const onv=()=>{if(document.visibilityState==='hidden')hid=true};document.addEventListener('visibilitychange',onv);
@@ -200,10 +205,10 @@ async function p8SendSeq(items){items=items.filter(i=>i.acc&&getAcc(i.acc)&&getA
  await run(0)}
 function p8JrnNotice(s){if(!p3c().auto){offerNotice(s.to,`قيد يومي رقم ${s.number}`,`المبلغ: ${num(s.amount)} ${s.cur}\nالبيان: ${s.desc||''}`,journalDoc(s));return}
  const d=`المدين: ${accName(s.from)} (رقم ${(getAcc(s.from)||{}).code||''})\nالدائن: ${accName(s.to)} (رقم ${(getAcc(s.to)||{}).code||''})\nالمبلغ: ${num(s.amount)} ${s.cur}\nالبيان: ${s.desc||''}`;
- p8SendSeq([{acc:s.from,role:'الطرف المدين',title:`قيد يومي رقم ${s.number} — أنتم الطرف المدين`,detail:d,doc:()=>p8JrnDoc(s,'from')},{acc:s.to,role:'الطرف الدائن',title:`قيد يومي رقم ${s.number} — أنتم الطرف الدائن`,detail:d,doc:()=>p8JrnDoc(s,'to')}])}
+ p8SendSeq([{acc:s.from,role:'الطرف المدين',title:`قيد يومي رقم ${s.number} — أنتم الطرف المدين`,detail:d,doc:()=>journalDoc(s)},{acc:s.to,role:'الطرف الدائن',title:`قيد يومي رقم ${s.number} — أنتم الطرف الدائن`,detail:d,doc:()=>journalDoc(s)}])}
 function p8ExNotice(s){const to=s.accTo||s.acc;if(!p3c().auto){offerNotice(s.acc,`مصارفة رقم ${s.number}`,`بعنا ${num(s.amtFrom)} ${s.fromCur} واشترينا ${num(s.amtTo)} ${s.toCur}`,exchangeDoc(s));return}
  const r=s.amtFrom?s.amtTo/s.amtFrom:0,d=`بعنا ${num(s.amtFrom)} ${s.fromCur} واشترينا ${num(s.amtTo)} ${s.toCur}\nسعر الصرف: 1 ${s.fromCur} = ${qty(r)} ${s.toCur}`;
- p8SendSeq([{acc:to,role:'الحساب المدين',title:`مصارفة رقم ${s.number}`,detail:d,doc:()=>p8ExDoc(s,'to')},{acc:s.acc,role:'الحساب الدائن',title:`مصارفة رقم ${s.number}`,detail:d,doc:()=>p8ExDoc(s,'from')}])}
+ p8SendSeq([{acc:to,role:'الحساب المدين',title:`مصارفة رقم ${s.number}`,detail:d,doc:()=>exchangeDoc(s)},{acc:s.acc,role:'الحساب الدائن',title:`مصارفة رقم ${s.number}`,detail:d,doc:()=>exchangeDoc(s)}])}
 /* الحسابات: إخفاء الأقسام الفارغة */
 function p8HasMove(){const S=new Set();LEDGER().forEach(l=>S.add(l.acc));return S}
 

@@ -7,7 +7,7 @@ function speakText(txt,force){
  if(!force&&(!v.enabled||!v.autoSpeak))return false;
  if(!txt)return false;
  try{
-  if(isNative&&!('speechSynthesis' in window)){
+  if(isNative){
    nat('QwairahNative','speak',{text:String(txt),lang:v.lang}).catch(()=>{});return true}
   if(!('speechSynthesis' in window))return false;
   const ss=window.speechSynthesis;ss.cancel();
