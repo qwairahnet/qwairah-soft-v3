@@ -840,52 +840,46 @@ function docBody(d){
 const docPage=(bodies)=>`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>قـويــره سوفت</title><style>${PRINT_CSS}</style></head><body>${[].concat(bodies).map((b,i,a)=>b+(i<a.length-1?'<div class="pbreak"></div>':'')).join('')}
 
 
+
+
+
+
+
+
 <script>
 (function(){
-  function safeFixDates(root){
+  function finishSplashToSystem(){
     try{
-      var els = (root || document).querySelectorAll('input[type="date"],input[type="datetime-local"],input[type="month"]');
-      for(var i=0;i<els.length;i++){
-        var el = els[i];
-        el.setAttribute('lang','en-US');
-        el.setAttribute('dir','ltr');
-        el.style.direction = 'ltr';
-        el.style.unicodeBidi = 'isolate';
-        el.style.textAlign = 'center';
-        if(!el.getAttribute('placeholder')) el.setAttribute('placeholder','حدد التاريخ');
+      var sp = document.getElementById('splash');
+      var ap = document.getElementById('app');
+      var bb = document.getElementById('bottombar');
+      if(sp){
+        sp.classList.add('out');
+        sp.hidden = true;
+        sp.style.display = 'none';
       }
-    }catch(_){}
-  }
-  if(document.readyState === 'loading'){
-    document.addEventListener('DOMContentLoaded', function(){ safeFixDates(document); });
-  }else{
-    safeFixDates(document);
-  }
-  document.addEventListener('click', function(){ setTimeout(function(){ safeFixDates(document); }, 120); }, true);
-})();
-</script>
-
-
-<script>
-(function(){
-  function openSystemNow(){
-    try{
-      const sp = document.getElementById('splash');
-      const ap = document.getElementById('app');
-      if(typeof startApp === 'function') startApp();
-      else if(typeof enterApp === 'function') enterApp();
-      if(sp){ sp.classList.add('out'); sp.hidden = true; sp.style.display = 'none'; }
-      if(ap){ ap.hidden = false; ap.style.display = ''; }
+      if(ap){
+        ap.hidden = false;
+        ap.style.display = '';
+      }
+      if(bb){
+        bb.hidden = false;
+        bb.style.display = '';
+      }
       if(typeof render === 'function') render();
     }catch(_){}
   }
-  document.addEventListener('click', function(e){
-    const b = e.target && e.target.closest('#sp_enter');
-    if(b){
-      e.preventDefault();
-      setTimeout(openSystemNow, 80);
-    }
-  }, true);
+  document.addEventListener('click', function(ev){
+    var btn = ev.target && ev.target.closest ? ev.target.closest('#sp_enter') : null;
+    if(!btn) return;
+    setTimeout(function(){
+      try{
+        if(typeof startApp === 'function') startApp();
+        else if(typeof enterApp === 'function') enterApp();
+      }catch(_){}
+      finishSplashToSystem();
+    }, 60);
+  }, false);
 })();
 </script>
 
