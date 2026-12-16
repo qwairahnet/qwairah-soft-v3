@@ -28,7 +28,7 @@ sizes = {
 def render_safe_icon(src_path, out_px, bg_rgb=(5, 20, 14)):
     im = Image.open(src_path).convert("RGBA")
     # وضع الصورة كاملة داخل مربع شفاف بنسبة 68% حتى لا يقصّها قناع اللانشر التكيفي
-    inner_ratio = 0.68
+    inner_ratio = 0.88
     max_side = int(out_px * inner_ratio)
     fitted = ImageOps.contain(im, (max_side, max_side), method=Image.Resampling.LANCZOS)
 

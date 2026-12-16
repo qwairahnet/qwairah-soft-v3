@@ -137,26 +137,30 @@ function p8Idb(){return new Promise((res,rej)=>{const r=indexedDB.open('qs_fs',1
 async function p8HGet(){try{const d=await p8Idb();return await new Promise(res=>{const q=d.transaction('h').objectStore('h').get('bk');q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}catch(e){return null}}
 async function p8HSet(h){const d=await p8Idb();return new Promise(res=>{const t=d.transaction('h','readwrite');t.objectStore('h').put(h,'bk');t.oncomplete=()=>res()})}
 async function p8PickFolder(){
-  DB.settings = DB.settings || {};
-  DB.settings.backup = DB.settings.backup || {};
-  const b = DB.settings.backup;
-  const cur = b.folder || b.folderName || b.driveFolder || 'QwairahSoft/Backups';
-  let val = '';
-  if(typeof promptBox === 'function'){
-    val = await promptBox('تغيير اسم المجلد', 'أدخل اسم المجلد الجديد:', cur);
-  }else{
-    val = window.prompt('أدخل اسم المجلد الجديد:', cur);
-  }
-  if(val && val.trim()){
-    const clean = val.trim().replace(/^\/+|\/+$/g, '');
-    b.folder = clean;
-    b.folderName = clean;
-    if(!b.driveFolder || b.driveFolder === 'QwairahSoft_Backup') b.driveFolder = clean;
-    const gdInp = document.getElementById('gd_folder');
-    if(gdInp) gdInp.value = clean;
-    if(typeof commit === 'function') commit();
-    if(typeof render === 'function') render();
-    if(typeof toast === 'function') toast('تم تحديث اسم المجلد إلى: ' + clean, 'ok');
+  try{
+    window.DB = window.DB || {};
+    DB.settings = DB.settings || {};
+    DB.settings.backup = DB.settings.backup || {};
+    var b = DB.settings.backup;
+    var cur = b.folder || b.folderName || b.driveFolder || 'QwairahSoft/Backups';
+    var val = '';
+    if(typeof promptBox === 'function'){
+      val = await promptBox('تغيير اسم المجلد', 'أدخل اسم المجلد الجديد:', cur);
+    }else{
+      val = window.prompt('أدخل اسم المجلد الجديد:', cur);
+    }
+    if(val && String(val).trim()){
+      var clean = String(val).trim().replace(/^\/+|\/+$/g, '');
+      b.folder = clean;
+      b.folderName = clean;
+      if(!b.driveFolder || b.driveFolder === 'QwairahSoft_Backup') b.driveFolder = clean;
+      var gdInp = document.getElementById('gd_folder');
+      if(gdInp) gdInp.value = clean;
+      if(typeof commit === 'function') commit();
+      if(typeof toast === 'function') toast('تم تحديث اسم المجلد إلى: ' + clean, 'ok');
+    }
+  }catch(e){
+    if(typeof toast === 'function') toast('تعذر تحديث المجلد', 'err');
   }
 }
 
