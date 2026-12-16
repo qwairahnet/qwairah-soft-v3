@@ -794,42 +794,7 @@ function docBody(d){
  const shapeCls=PR.docShape==='sharp'?'sharp':'';
  return `<div class="pdoc ${shapeCls}" style="font-size:${fs}px">${PR.topLines?`<div style="height:${PR.topLines*7}mm"></div>`:''}${head}<div class="ptitle">${esc(d.title)}</div>${d.stamp&&PR.eInvoice?`<div style="text-align:center"><span class="estamp">فاتورة إلكترونية • ${esc(d.stamp)}</span></div>`:''}<div class="pmeta">${meta}</div>${secs}${tot}${d.words?`<div class="pwords">${esc(d.words)}</div>`:''}${d.notes?`<div class="pnote">${esc(d.notes)}</div>`:''}${d.image?`<div class="pimg"><img src="${d.image}"></div>`:''}${sig}<div class="pfoot">${esc(P.name)} — ${esc(P.programmer||'المهندس والمبرمج المحاسبي / محمد عبدالله عبدالله علي قويره')} • طُبع بتاريخ ${today()} ${nowTime()}</div></div>`}
 const docPage=(bodies)=>`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>قـويــره سوفت</title><style>${PRINT_CSS}</style></head><body>${[].concat(bodies).map((b,i,a)=>b+(i<a.length-1?'<div class="pbreak"></div>':'')).join('')}
-<script>
-(function(){
-  function finishSplashToSystem(){
-    try{
-      var sp = document.getElementById('splash');
-      var ap = document.getElementById('app');
-      var bb = document.getElementById('bottombar');
-      if(sp){
-        sp.classList.add('out');
-        sp.hidden = true;
-        sp.style.display = 'none';
-      }
-      if(ap){
-        ap.hidden = false;
-        ap.style.display = '';
-      }
-      if(bb){
-        bb.hidden = false;
-        bb.style.display = '';
-      }
-      if(typeof render === 'function') render();
-    }catch(_){}
-  }
-  document.addEventListener('click', function(ev){
-    var btn = ev.target && ev.target.closest ? ev.target.closest('#sp_enter') : null;
-    if(!btn) return;
-    setTimeout(function(){
-      try{
-        if(typeof startApp === 'function') startApp();
-        else if(typeof enterApp === 'function') enterApp();
-      }catch(_){}
-      finishSplashToSystem();
-    }, 60);
-  }, false);
-})();
-</script>
+
 
 </body></html>`;
 
