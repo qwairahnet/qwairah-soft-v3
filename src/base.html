@@ -178,6 +178,28 @@ details.sect{margin:6px 10px;border:1px solid rgba(245,196,60,.2);border-radius:
 @media print{body{background:#fff}#app,#fx,#splash,.float-socials,.dev-footer{display:none}}
 input[type="date"],input[type="datetime-local"],input[type="month"]{direction:ltr;text-align:right;unicode-bidi:isolate}
 input[type="date"],input[type="datetime-local"],input[type="month"]{direction:ltr!important;unicode-bidi:isolate!important;text-align:center!important}
+
+input[type="date"]{
+  position:relative;
+  direction:ltr!important;
+  unicode-bidi:isolate!important;
+  text-align:center!important;
+  font-family:system-ui,-apple-system,sans-serif!important;
+}
+input[type="date"][data-empty="1"]::before{
+  content:"سنة - شهر - يوم";
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#d9b24a;
+  opacity:.78;
+  font-size:13px;
+  font-family:inherit;
+  pointer-events:none;
+}
+
 </style>
 
 <style id="qw-v3-enhancements">
@@ -510,7 +532,7 @@ function modal({title,body,buttons=[],wide=false,onclose}){
  $('#modal-root').append(el);fixLang(el);const f=$('input:not([type=hidden]),select',mb);if(f&&!/Android|iPhone/i.test(navigator.userAgent))f.focus();return close}
 const confirmBox=(msg,ok='نعم',cancel='لا')=>new Promise(res=>{let done=false;modal({title:'تأكيد',body:`<p style="line-height:1.9;font-size:16px">${msg}</p>`,buttons:[{label:ok,cls:'btn orange',fn:()=>{done=true;res(true)}},{label:cancel,cls:'btn',fn:()=>{done=true;res(false)}}],onclose:()=>{if(!done)res(false)}})});
 const promptBox=(label,val='',ph='')=>new Promise(res=>{let done=false;modal({title:label,body:`<div class="fld"><input id="pb_in" value="${esc(val)}" placeholder="${esc(ph)}"></div>`,buttons:[{label:'موافق',cls:'btn orange',fn:()=>{done=true;res(V('pb_in').trim())}},{label:'إلغاء',cls:'btn',fn:()=>{done=true;res(null)}}],onclose:()=>{if(!done)res(null)}})});
-function fixLang(root=document){$$('input[type=number],input[type=date],input[type=time],input[type=tel],input[type=datetime-local]',root).forEach(i=>i.setAttribute('lang','en-US'))}
+function fixLang(root=document){$$('input[type=number],input[type=date],input[type=time],input[type=tel],input[type=datetime-local]',root).forEach(i=>i.setAttribute('lang','en-US');i.setAttribute('dir','ltr'))}
 
 /* ---------- ملفات وصور ---------- */
 function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
@@ -795,7 +817,43 @@ function docBody(d){
  const sig=(d.sig!==false&&PR.showSig)?`<div class="psig"><div>${esc(P.name)}${P.signature?`<img src="${P.signature}">`:''}التوقيع / الختم</div><div>المستلم / العميل</div></div>`:'';
  const shapeCls=PR.docShape==='sharp'?'sharp':'';
  return `<div class="pdoc ${shapeCls}" style="font-size:${fs}px">${PR.topLines?`<div style="height:${PR.topLines*7}mm"></div>`:''}${head}<div class="ptitle">${esc(d.title)}</div>${d.stamp&&PR.eInvoice?`<div style="text-align:center"><span class="estamp">فاتورة إلكترونية • ${esc(d.stamp)}</span></div>`:''}<div class="pmeta">${meta}</div>${secs}${tot}${d.words?`<div class="pwords">${esc(d.words)}</div>`:''}${d.notes?`<div class="pnote">${esc(d.notes)}</div>`:''}${d.image?`<div class="pimg"><img src="${d.image}"></div>`:''}${sig}<div class="pfoot">${esc(P.name)} — ${esc(P.programmer||'المهندس والمبرمج المحاسبي / محمد عبدالله عبدالله علي قويره')} • طُبع بتاريخ ${today()} ${nowTime()}</div></div>`}
-const docPage=(bodies)=>`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>قـويــره سوفت</title><style>${PRINT_CSS}</style></head><body>${[].concat(bodies).map((b,i,a)=>b+(i<a.length-1?'<div class="pbreak"></div>':'')).join('')}</body></html>`;
+const docPage=(bodies)=>`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>قـويــره سوفت</title><style>${PRINT_CSS}</style></head><body>${[].concat(bodies).map((b,i,a)=>b+(i<a.length-1?'<div class="pbreak"></div>':'')).join('')}
+<script>
+(function(){
+  function enhanceDateInputs(root){
+    const list = (root || document).querySelectorAll('input[type="date"]');
+    list.forEach(inp => {
+      inp.setAttribute('lang', 'en-US');
+      inp.setAttribute('dir', 'ltr');
+      if(inp.dataset.qDateFixed) return;
+      inp.dataset.qDateFixed = '1';
+      const syncOverlay = () => {
+        if(inp.value){
+          inp.style.color = '';
+          inp.dataset.empty = '0';
+        }else{
+          inp.style.color = 'transparent';
+          inp.dataset.empty = '1';
+        }
+      };
+      inp.addEventListener('change', syncOverlay);
+      inp.addEventListener('input', syncOverlay);
+      inp.addEventListener('focus', () => { inp.style.color = ''; });
+      inp.addEventListener('blur', syncOverlay);
+      syncOverlay();
+    });
+  }
+  const origFixLang = window.fixLang;
+  window.fixLang = function(root){
+    if(typeof origFixLang === 'function') origFixLang(root);
+    enhanceDateInputs(root);
+  };
+  document.addEventListener('DOMContentLoaded', () => enhanceDateInputs(document));
+  setInterval(() => enhanceDateInputs(document), 700);
+})();
+</script>
+
+</body></html>`;
 
 function printHtml(html){
  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(f);

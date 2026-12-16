@@ -180,8 +180,19 @@ PAGES.gdrive=()=>{
    ${fld('إيميل / جيميل النسخ الاحتياطي والاسترجاع',`<div class="plus">${inp('gd_email',b.gmail||'','type="email" dir="ltr" placeholder="yourname@gmail.com"')}<button type="button" class="btn gold sq" onclick="quickSaveBackupEmail()">حفظ الإيميل</button></div>`)}
    ${fld('اسم مجلد النسخ في جوجل درايف',inp('gd_folder',b.driveFolder||'QwairahSoft_Backup','dir="ltr"'))}
   </div>
-  <div class="actions"><button class="btn orange big" onclick="backupDb()">☁️ حفظ وإرسال النسخة (Gmail / Drive)</button><button class="btn gold" onclick="openGmailBackup()">✉️ فتح رسالة جديدة إلى الإيميل</button><a class="btn gold" onclick="openExternal('https://drive.google.com/drive/my-drive')">📂 فتح Google Drive</a></div>
-  <div class="muted" style="font-size:12.5px">آخر نسخة: ${DB.meta.lastBackup||'—'} • البريد: ${esc(b.gmail||'غير محدد')}</div></div>`}};
+  <div class="actions"><button class="btn orange big" onclick="backupDb()">☁️ حفظ وإرسال النسخة (Gmail / Drive)</button><button class="btn gold" onclick="openGmailBackup()">✉️ فتح رسالة جديدة إلى الإيميل</button><a class="btn gold" onclick="openGoogleDriveDirect()">📂 فتح Google Drive</a></div>
+  <div class="note" style="margin-top:10px">
+      <b>حالة النسخ الاحتياطي اليومي التلقائي:</b> ${esc(DB.meta.lastAutoBackupStatus||'لم يُنفّذ بعد')}
+      • <b>آخر محاولة:</b> ${esc(DB.meta.lastAutoBackupAt||'—')}
+      • <b>التفاصيل:</b> ${esc(DB.meta.lastAutoBackupReason||'في انتظار الفحص')}
+      <div style="margin-top:8px"><button type="button" class="btn gold" onclick="runDailyAutoBackup(true)">🔄 تنفيذ النسخة التلقائية الآن</button></div>
+    </div>
+<div class="note" style="margin-top:8px">
+    <b>حالة النسخ اليومي التلقائي:</b> ${esc(DB.meta.autoBackupSummary||'جاري الفحص...')}
+    <br><span class="muted">آخر فحص/حفظ تلقائي: ${esc(DB.meta.autoBackupAt||'—')}</span>
+    <div style="margin-top:8px"><button type="button" class="btn gold" onclick="runDailyAutoBackup(true)">🔄 تشغيل النسخ التلقائي الآن</button></div>
+  </div>
+  <div class="muted" style="font-size:12.5px">آخر نسخة: ${esc(DB.meta.lastBackup||'—')} • البريد: ${esc(b.gmail||'غير محدد')} • المجلد: ${esc(b.driveFolder||'QwairahSoft_Backup')}</div></div>`}};
 PAGES.restore=()=>{
  const b=DB.settings.backup;
  return{title:'♻️ استرجاع نسخة احتياطية',html:`<div class="card">
@@ -191,7 +202,7 @@ PAGES.restore=()=>{
    ${fld('اختر ملف النسخة (.qsdb / .json / .db)',`<input type="file" id="rs_file">`)}
    ${fld('طريقة الاسترجاع',sel('rs_mode',[['merge','دمج مع البيانات الحالية (الأفضل لقواعد التطبيقات الأخرى)'],['replace','استبدال كامل لبيانات التطبيق (نسخة قـويــره سوفت)']],'merge'))}
   </div>
-  <div class="actions"><button class="btn orange big" onclick="restoreFromFile()">♻️ استرجاع الآن</button></div></div>`}};
+  <div class="actions"><button class="btn orange big" onclick="restoreFromFile()">♻️ استرجاع الآن</button><button type="button" class="btn gold" onclick="openGoogleDriveAppOrWeb()">📂 فتح Google Drive مباشرة</button></div></div>`}};
 function mergeQsdb(src){
  let a=0,i=0,e=0,ids=new Set(DB.accounts.map(x=>x.id)),idm={};
  (src.accounts||[]).forEach(x=>{if(!x||!x.name)return;const ex=DB.accounts.find(y=>normName(y.name)===normName(x.name));if(ex){idm[x.id]=ex.id;return}DB.accounts.push({...x});a++});
@@ -245,3 +256,253 @@ async function p8SaveBackup2(blob,name,o){
   }
   return 'fail';
 }
+
+
+/* ===== نظام النسخ الاحتياطي اليومي التلقائي + الإشعار الداخلي + المزامنة المتواصلة ===== */
+function pushAppNotification(title, body){
+  try{
+    DB.meta = DB.meta || {};
+    DB.meta.notifications = DB.meta.notifications || [];
+    DB.meta.notifications.unshift({
+      id: Date.now() + '_' + Math.random().toString(36).slice(2,6),
+      title: title || 'إشعار النظام',
+      body: body || '',
+      time: (typeof today==='function'?today():'') + ' ' + (typeof nowTime==='function'?nowTime():''),
+      read: false
+    });
+    if(DB.meta.notifications.length > 50) DB.meta.notifications.length = 50;
+    if(typeof commit==='function') commit();
+    if(typeof toast==='function') toast(title + (body ? ' — ' + body : ''), 'ok');
+  }catch(_){}
+}
+
+function openGoogleDriveDirect(){
+  const url = 'https://drive.google.com/drive/my-drive';
+  try{
+    if(typeof isNative!=='undefined' && isNative){
+      const intentUrl = 'intent://drive.google.com/drive/my-drive#Intent;scheme=https;package=com.google.android.apps.docs;end';
+      window.location.href = intentUrl;
+      setTimeout(()=>{ if(typeof openExternal==='function') openExternal(url); else window.open(url,'_blank'); }, 700);
+      return;
+    }
+  }catch(_){}
+  if(typeof openExternal==='function') openExternal(url);
+  else window.open(url, '_blank');
+}
+
+async function runDailyAutoBackup(force=false){
+  try{
+    DB.settings = DB.settings || {};
+    DB.settings.backup = DB.settings.backup || {};
+    DB.meta = DB.meta || {};
+    const dStr = typeof today==='function' ? today() : new Date().toISOString().slice(0,10);
+    const tStr = typeof nowTime==='function' ? nowTime() : new Date().toTimeString().slice(0,5);
+    const stamp = dStr + ' ' + tStr;
+
+    if(!force && DB.meta.lastAutoBackupDate === dStr && DB.meta.lastAutoBackupStatus === 'نجح'){
+      return;
+    }
+
+    const folder = DB.settings.backup.driveFolder || 'QwairahSoft_Backup';
+    const payload = JSON.stringify({
+      format: 'QWAIRAH_SOFT_DB',
+      version: 3,
+      exportedAt: stamp,
+      autoDaily: true,
+      driveFolder: folder,
+      db: JSON.parse(dbPayload())
+    });
+    const blob = new Blob([payload], {type: 'application/octet-stream'});
+    const fname = `QwairahSoft_Auto_${dStr}.qsdb`;
+
+    let savedOk = false;
+    if(typeof p8SaveBackup==='function'){
+      const res = await p8SaveBackup(blob, fname);
+      savedOk = (res !== 'fail' && res !== 'cancel');
+    }else if(typeof deliverFile==='function'){
+      const res = await deliverFile(blob, fname, {title: fname, text: 'نسخة احتياطية يومية تلقائية', share: false});
+      savedOk = (res !== 'fail' && res !== 'cancel');
+    }
+
+    DB.meta.lastAutoBackupDate = dStr;
+    DB.meta.lastAutoBackupAt = stamp;
+    DB.meta.lastAutoBackupStatus = savedOk ? 'نجح' : 'فشل';
+    DB.meta.lastAutoBackupReason = savedOk ? ('تم الحفظ على الهاتف ومجلد ' + folder) : 'تعذر الكتابة على التخزين المحلي';
+    if(savedOk){
+      DB.meta.lastBackup = stamp;
+      DB.settings.backup.lastSyncAt = stamp;
+    }
+    if(typeof commit==='function') commit();
+
+    if(savedOk){
+      pushAppNotification('تم عمل نسخة احتياطية يومية', `تم الحفظ بنجاح (${stamp}) — جاهزة للمزامنة/الرفع إلى Google Drive`);
+    }else{
+      pushAppNotification('تنبيه النسخ الاحتياطي التلقائي', 'لم يتم حفظ النسخة التلقائية — تحقق من صلاحيات التخزين');
+    }
+    if(typeof render==='function') render();
+  }catch(e){
+    DB.meta = DB.meta || {};
+    DB.meta.lastAutoBackupDate = typeof today==='function' ? today() : '';
+    DB.meta.lastAutoBackupAt = (typeof today==='function'?today():'') + ' ' + (typeof nowTime==='function'?nowTime():'');
+    DB.meta.lastAutoBackupStatus = 'فشل';
+    DB.meta.lastAutoBackupReason = (e && e.message) ? e.message : String(e);
+    if(typeof commit==='function') commit();
+    pushAppNotification('فشل النسخ الاحتياطي التلقائي', DB.meta.lastAutoBackupReason);
+  }
+}
+
+function triggerContinuousSyncWhenOnline(){
+  try{
+    if(typeof navigator!=='undefined' && navigator.onLine === false) return;
+    if(typeof syncNow==='function') syncNow(true);
+    else if(typeof runSync==='function') runSync(true);
+    else if(typeof cloudSync==='function') cloudSync(true);
+  }catch(_){}
+}
+
+(function initQwairahAutomation(){
+  if(window.__qwairahAutomationInit) return;
+  window.__qwairahAutomationInit = true;
+
+  setTimeout(()=>{ runDailyAutoBackup(false); triggerContinuousSyncWhenOnline(); }, 2500);
+  setInterval(()=>{ runDailyAutoBackup(false); }, 60 * 60 * 1000);
+  setInterval(()=>{ triggerContinuousSyncWhenOnline(); }, 60 * 1000);
+
+  if(typeof window!=='undefined'){
+    window.addEventListener('online', ()=>{
+      triggerContinuousSyncWhenOnline();
+      runDailyAutoBackup(false);
+    });
+  }
+})();
+
+
+/* ===== النسخ الاحتياطي اليومي التلقائي + حالة الحفظ + إشعار داخل التطبيق + فتح Drive ===== */
+function addInAppBackupAlert(title, msg, ok=true){
+  try{
+    DB.meta = DB.meta || {};
+    DB.meta.appAlerts = DB.meta.appAlerts || [];
+    const stamp = (typeof today==='function'?today():'') + ' ' + (typeof nowTime==='function'?nowTime():'');
+    DB.meta.appAlerts.unshift({
+      id: 'bk_' + Date.now(),
+      title,
+      msg,
+      ok: !!ok,
+      time: stamp,
+      read: false
+    });
+    if(DB.meta.appAlerts.length > 40) DB.meta.appAlerts.length = 40;
+    if(typeof commit==='function') commit();
+    if(typeof toast==='function') toast(title + ': ' + msg, ok ? 'ok' : 'err');
+  }catch(_){}
+}
+
+function openGoogleDriveAppOrWeb(){
+  const webUrl = 'https://drive.google.com/drive/my-drive';
+  try{
+    if(typeof isNative !== 'undefined' && isNative){
+      window.location.href = 'intent://drive.google.com/drive/my-drive#Intent;scheme=https;package=com.google.android.apps.docs;end';
+      setTimeout(() => {
+        if(typeof openExternal === 'function') openExternal(webUrl);
+        else window.open(webUrl, '_blank');
+      }, 650);
+      return;
+    }
+  }catch(_){}
+  if(typeof openExternal === 'function') openExternal(webUrl);
+  else window.open(webUrl, '_blank');
+}
+
+async function runDailyAutoBackup(force=false){
+  try{
+    DB.settings = DB.settings || {};
+    DB.settings.backup = DB.settings.backup || {};
+    DB.meta = DB.meta || {};
+    const d = typeof today==='function' ? today() : new Date().toISOString().slice(0,10);
+    const t = typeof nowTime==='function' ? nowTime() : new Date().toTimeString().slice(0,5);
+    const stamp = d + ' ' + t;
+
+    if(!force && DB.meta.autoBackupDay === d && DB.meta.autoBackupPhoneOk === true){
+      return;
+    }
+
+    const folder = DB.settings.backup.driveFolder || 'QwairahSoft_Backup';
+    const payload = JSON.stringify({
+      format: 'QWAIRAH_SOFT_DB',
+      version: 3,
+      exportedAt: stamp,
+      autoDaily: true,
+      driveFolder: folder,
+      db: JSON.parse(dbPayload())
+    });
+    const blob = new Blob([payload], {type: 'application/octet-stream'});
+    const fname = `QwairahSoft_Daily_${d}.qsdb`;
+
+    // 1) الحفظ التلقائي على الهاتف
+    let phoneOk = false;
+    let phoneNote = '';
+    try{
+      if(typeof p8SaveBackup === 'function'){
+        const r = await p8SaveBackup(blob, fname);
+        phoneOk = (r !== 'fail' && r !== 'cancel');
+        phoneNote = phoneOk ? 'تم الحفظ في الهاتف (QwairahSoft/Backups)' : 'لم يكتمل الحفظ في الهاتف';
+      }else{
+        phoneNote = 'وحدة الحفظ المحلي غير متاحة';
+      }
+    }catch(e){
+      phoneNote = 'خطأ في الحفظ على الهاتف: ' + (e.message || e);
+    }
+
+    // 2) المزامنة / النسخ التلقائي إلى Google Drive / السحابة عند توفر الإنترنت
+    let driveOk = false;
+    let driveNote = '';
+    if(typeof navigator !== 'undefined' && navigator.onLine === false){
+      driveNote = 'بانتظار توفر الإنترنت للرفع إلى Google Drive';
+    }else{
+      try{
+        if(typeof cloudBackupRun === 'function'){
+          await cloudBackupRun(true);
+          driveOk = true;
+          driveNote = 'تمت المزامنة السحابية وتحديث نسخة Drive';
+        }else{
+          driveNote = 'النسخة جاهزة في مجلد ' + folder + ' عند الربط';
+        }
+      }catch(e){
+        driveNote = 'تعذر الرفع السحابي: ' + (e.message || e);
+      }
+    }
+
+    DB.meta.autoBackupDay = d;
+    DB.meta.autoBackupAt = stamp;
+    DB.meta.autoBackupPhoneOk = phoneOk;
+    DB.meta.autoBackupDriveOk = driveOk;
+    DB.meta.autoBackupSummary = `${phoneOk ? '✅ الهاتف: تم الحفظ' : '❌ الهاتف: لم يُحفظ'} | ${driveOk ? '✅ السحابة/Drive: تم' : '⏳ Drive: ' + driveNote}`;
+    if(phoneOk){
+      DB.meta.lastBackup = stamp;
+      DB.settings.backup.lastSyncAt = stamp;
+    }
+    if(typeof commit === 'function') commit();
+
+    if(phoneOk){
+      addInAppBackupAlert('إشعار النسخ الاحتياطي اليومي', `تم عمل نسخة احتياطية تلقائية (${stamp}) — ${DB.meta.autoBackupSummary}`, true);
+    }else{
+      addInAppBackupAlert('تنبيه النسخ الاحتياطي', phoneNote, false);
+    }
+    if(typeof render === 'function') render();
+  }catch(err){
+    DB.meta = DB.meta || {};
+    DB.meta.autoBackupSummary = '❌ فشل النسخ التلقائي: ' + (err.message || err);
+    if(typeof commit === 'function') commit();
+    addInAppBackupAlert('فشل النسخ الاحتياطي', err.message || String(err), false);
+  }
+}
+
+(function startDailyAutoBackupLoop(){
+  if(window.__qwairahDailyAutoBak) return;
+  window.__qwairahDailyAutoBak = true;
+  setTimeout(() => runDailyAutoBackup(false), 3000);
+  setInterval(() => runDailyAutoBackup(false), 30 * 60 * 1000);
+  if(typeof window !== 'undefined'){
+    window.addEventListener('online', () => setTimeout(() => runDailyAutoBackup(false), 2000));
+  }
+})();

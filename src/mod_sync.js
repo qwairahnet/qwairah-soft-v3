@@ -97,3 +97,26 @@ function syncTabHtml(){const c=syncCfg();
  <div class="grid3">${fld('رابط الخادم',inp('sy_url',c.url,'dir="ltr" placeholder="https://xxxx-default-rtdb.firebaseio.com"'))}${fld('اسم المجموعة',inp('sy_room',c.room,'dir="ltr" placeholder="mycompany"'))}${fld('تلقائي',sel('sy_auto',[['1','نعم'],['0','يدوي فقط']],c.auto?'1':'0'))}</div>
  <div class="actions"><button class="btn orange" onclick="saveSync()">💾 حفظ</button><button class="btn gold" onclick="syncNow()">🔄 مزامنة الآن</button><button class="btn" onclick="syncPullReplace()">⬇️ تنزيل كامل (جهاز جديد)</button></div>
  <p class="muted" style="margin-top:8px">آخر مزامنة: ${c.last?new Date(c.last).toLocaleString('ar-YE'):'—'}</p></div>`}
+
+
+/* مزامنة متواصلة عند توفر الإنترنت */
+(function initContinuousSync(){
+  if(window.__qwairahContSync) return;
+  window.__qwairahContSync = true;
+  let lastRun = 0;
+  async function runIfOnline(){
+    try{
+      if(typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const c = typeof syncCfg === 'function' ? syncCfg() : null;
+      if(!c || !c.auto || !c.url) return;
+      const now = Date.now();
+      if(now - lastRun < 20000) return;
+      lastRun = now;
+      if(typeof syncNow === 'function') await syncNow(true);
+    }catch(_){}
+  }
+  setInterval(runIfOnline, 25000);
+  if(typeof window !== 'undefined'){
+    window.addEventListener('online', () => setTimeout(runIfOnline, 1000));
+  }
+})();
